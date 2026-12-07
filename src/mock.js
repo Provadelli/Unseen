@@ -26,7 +26,7 @@ function mulberry32(seed) {
   };
 }
 
-const slugify = (s) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '');
+const slugify = (s) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/[^a-z0-9]+/g, '');
 
 export async function mockNearbySearch({ center, type }) {
   const seed = hashString(`${center.lat.toFixed(4)}|${center.lng.toFixed(4)}|${center.radius}|${type}`);
@@ -66,4 +66,44 @@ export async function mockNearbySearch({ center, type }) {
     });
   }
   return places;
+}
+
+// Locais do modo demonstração. Coordenadas aproximadas e públicas de bairros
+// conhecidos, só para o autocomplete funcionar sem chave.
+export const MOCK_LOCATIONS = [
+  { id: 'mockloc_se', main: 'Sé', secondary: 'São Paulo - SP', lat: -23.5503, lng: -46.6339 },
+  { id: 'mockloc_pinheiros', main: 'Pinheiros', secondary: 'São Paulo - SP', lat: -23.567, lng: -46.702 },
+  { id: 'mockloc_vilamadalena', main: 'Vila Madalena', secondary: 'São Paulo - SP', lat: -23.5535, lng: -46.691 },
+  { id: 'mockloc_moema', main: 'Moema', secondary: 'São Paulo - SP', lat: -23.601, lng: -46.665 },
+  { id: 'mockloc_mooca', main: 'Mooca', secondary: 'São Paulo - SP', lat: -23.5505, lng: -46.5995 },
+  { id: 'mockloc_copacabana', main: 'Copacabana', secondary: 'Rio de Janeiro - RJ', lat: -22.9711, lng: -43.1822 },
+  { id: 'mockloc_botafogo', main: 'Botafogo', secondary: 'Rio de Janeiro - RJ', lat: -22.9519, lng: -43.1832 },
+  { id: 'mockloc_tijuca', main: 'Tijuca', secondary: 'Rio de Janeiro - RJ', lat: -22.925, lng: -43.233 },
+  { id: 'mockloc_savassi', main: 'Savassi', secondary: 'Belo Horizonte - MG', lat: -19.938, lng: -43.934 },
+  { id: 'mockloc_batel', main: 'Batel', secondary: 'Curitiba - PR', lat: -25.442, lng: -49.289 },
+  { id: 'mockloc_moinhos', main: 'Moinhos de Vento', secondary: 'Porto Alegre - RS', lat: -30.027, lng: -51.201 },
+  { id: 'mockloc_barra', main: 'Barra', secondary: 'Salvador - BA', lat: -13.009, lng: -38.53 },
+  { id: 'mockloc_boaviagem', main: 'Boa Viagem', secondary: 'Recife - PE', lat: -8.127, lng: -34.9 },
+  { id: 'mockloc_aldeota', main: 'Aldeota', secondary: 'Fortaleza - CE', lat: -3.737, lng: -38.501 },
+  { id: 'mockloc_asasul', main: 'Asa Sul', secondary: 'Brasília - DF', lat: -15.813, lng: -47.89 },
+  { id: 'mockloc_floripa', main: 'Centro', secondary: 'Florianópolis - SC', lat: -27.595, lng: -48.548 },
+  { id: 'mockloc_cambui', main: 'Cambuí', secondary: 'Campinas - SP', lat: -22.895, lng: -47.053 },
+  { id: 'mockloc_gonzaga', main: 'Gonzaga', secondary: 'Santos - SP', lat: -23.967, lng: -46.333 },
+  { id: 'mockloc_bueno', main: 'Setor Bueno', secondary: 'Goiânia - GO', lat: -16.705, lng: -49.263 },
+  { id: 'mockloc_nazare', main: 'Nazaré', secondary: 'Belém - PA', lat: -1.455, lng: -48.487 },
+];
+
+const fold = (s) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+
+export async function mockAutocomplete({ input }) {
+  const q = fold(input);
+  return MOCK_LOCATIONS.filter((l) => fold(`${l.main} ${l.secondary}`).includes(q))
+    .slice(0, 5)
+    .map(({ id, main, secondary }) => ({ id, main, secondary }));
+}
+
+export async function mockPlaceLocation({ placeId }) {
+  const loc = MOCK_LOCATIONS.find((l) => l.id === placeId);
+  if (!loc) return { id: placeId, lat: undefined, lng: undefined, address: '' };
+  return { id: loc.id, lat: loc.lat, lng: loc.lng, address: `${loc.main}, ${loc.secondary}` };
 }

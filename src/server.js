@@ -2,11 +2,11 @@ import http from 'node:http';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { CATEGORIES } from './categories.js';
-import { mockNearbySearch } from './mock.js';
-import { nearbySearch } from './places.js';
+import { CATEGORIES, CATEGORY_GROUPS } from './categories.js';
+import { mockAutocomplete, mockNearbySearch, mockPlaceLocation } from './mock.js';
+import { autocomplete, nearbySearch, placeLocation } from './places.js';
 import { searchBusinesses } from './search.js';
-import { LIMITS, parseSearch } from './validate.js';
+import { LIMITS, parseLookup, parsePlaceId, parseSearch } from './validate.js';
 
 const PUBLIC_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'public');
 
@@ -105,24 +105,47 @@ export function createApp(options = {}) {
   const maxRequests = options.maxRequests ?? 30;
   const allow = createRateLimiter({ max: options.rateLimit ?? 20, windowMs: 10 * 60 * 1000 });
 
-  const fetchPlaces = mock
-    ? mockNearbySearch
-    : ({ center, type }) => nearbySearch({ apiKey: options.placesKey, center, type, fetchImpl: options.fetchImpl });
+  // O autocomplete dispara a cada pausa na digitação: limite próprio, mais folgado.
+  const allowLookup = createRateLimiter({ max: options.lookupRateLimit ?? 200, windowMs: 10 * 60 * 1000 });
+  const { placesKey: apiKey, fetchImpl } = options;
+
+  const fetchPlaces = mock ? mockNearbySearch : ({ center, type }) => nearbySearch({ apiKey, center, type, fetchImpl });
+  const suggest = mock ? mockAutocomplete : (args) => autocomplete({ apiKey, fetchImpl, ...args });
+  const locate = mock ? mockPlaceLocation : (args) => placeLocation({ apiKey, fetchImpl, ...args });
 
   return http.createServer(async (req, res) => {
-    const { pathname } = new URL(req.url, 'http://localhost');
+    const url = new URL(req.url, 'http://localhost');
+    const { pathname } = url;
+    const ip = req.socket.remoteAddress ?? 'local';
     try {
       if (pathname === '/api/config' && req.method === 'GET') {
         return sendJson(res, 200, {
           mock,
           mapsKey: options.browserKey || null,
-          categories: CATEGORIES.map(({ type, label }) => ({ type, label })),
+          categories: CATEGORIES.map(({ type, label, group }) => ({ type, label, group })),
+          groups: CATEGORY_GROUPS,
           limits: { ...LIMITS, maxRequests },
         });
       }
+      if (pathname === '/api/autocomplete' && req.method === 'GET') {
+        const parsed = parseLookup({ q: url.searchParams.get('q'), session: url.searchParams.get('session') });
+        if (!parsed.ok) return sendJson(res, 400, { error: parsed.error });
+        if (!allowLookup(ip)) return sendJson(res, 429, { error: 'Muitas consultas em pouco tempo. Espere alguns minutos.' });
+        const suggestions = await suggest({ input: parsed.value.q, sessionToken: parsed.value.session });
+        return sendJson(res, 200, { suggestions });
+      }
+      const placeMatch = pathname.match(/^\/api\/place\/([^/]+)$/);
+      if (placeMatch && req.method === 'GET') {
+        const parsed = parsePlaceId({ id: decodeURIComponent(placeMatch[1]), session: url.searchParams.get('session') });
+        if (!parsed.ok) return sendJson(res, 400, { error: parsed.error });
+        if (!allowLookup(ip)) return sendJson(res, 429, { error: 'Muitas consultas em pouco tempo. Espere alguns minutos.' });
+        const place = await locate({ placeId: parsed.value.id, sessionToken: parsed.value.session });
+        if (!Number.isFinite(place.lat) || !Number.isFinite(place.lng)) return sendJson(res, 404, { error: 'Local não encontrado.' });
+        return sendJson(res, 200, place);
+      }
       if (pathname === '/api/search') {
         if (req.method !== 'POST') return sendJson(res, 405, { error: 'Use POST.' });
-        if (!allow(req.socket.remoteAddress ?? 'local')) {
+        if (!allow(ip)) {
           return sendJson(res, 429, { error: 'Muitas buscas em pouco tempo. Espere alguns minutos.' });
         }
         const parsed = parseSearch(await readJsonBody(req), { maxRequests });

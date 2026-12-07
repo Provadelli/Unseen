@@ -45,6 +45,25 @@ export function parseSearch(body, { maxRequests = 30 } = {}) {
   return { ok: true, value };
 }
 
+const SESSION_RE = /^[A-Za-z0-9-]{8,64}$/;
+const PLACE_ID_RE = /^[A-Za-z0-9_-]{6,300}$/;
+
+/** Valida a consulta do autocomplete de locais. */
+export function parseLookup({ q, session }) {
+  const text = typeof q === 'string' ? q.trim() : '';
+  if (text.length < 2) return { ok: false, error: 'Digite ao menos 2 letras.' };
+  if (text.length > 120) return { ok: false, error: 'Texto longo demais.' };
+  if (session && !SESSION_RE.test(session)) return { ok: false, error: 'Sessão inválida.' };
+  return { ok: true, value: { q: text, session: session || undefined } };
+}
+
+/** Valida o ID de um local vindo do autocomplete. */
+export function parsePlaceId({ id, session }) {
+  if (typeof id !== 'string' || !PLACE_ID_RE.test(id)) return { ok: false, error: 'Local inválido.' };
+  if (session && !SESSION_RE.test(session)) return { ok: false, error: 'Sessão inválida.' };
+  return { ok: true, value: { id, session: session || undefined } };
+}
+
 export function estimateRequests({ lat, lng, radius, types, density }) {
   return buildGrid({ lat, lng, radius, density }).length * types.length;
 }

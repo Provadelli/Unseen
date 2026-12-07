@@ -1,25 +1,26 @@
 <div align="center">
 
-<img src="docs/marca/logo.svg" alt="Logo do Unseen: um radar com um ponto laranja marcando um comércio" width="120" />
+<img src="docs/marca/logo.svg" alt="Logo do Unseen: um olho branco com a íris roxa sobre um quadrado preto" width="96" />
 
 # Unseen
 
 ### O que ainda não foi visto.
 
-Os comércios do bairro que ainda não estão na internet. Ferramenta de prospecção para **quem cria sites**: você escolhe um ponto e um raio, e ela lista os comércios próximos que **não têm site institucional** ou que só têm Instagram, WhatsApp ou Linktree, com telefone, WhatsApp e link para a ficha no Google Maps.
+Ferramenta de consulta para **quem cria sites**: você escolhe um bairro, cidade ou endereço, marca os tipos de comércio e o Unseen mostra quem por ali **ainda não tem site institucional**, ou só tem Instagram, WhatsApp ou Linktree.
 
-![Status](https://img.shields.io/badge/status-prot%C3%B3tipo-F2A541?style=flat-square)
-![Node.js](https://img.shields.io/badge/Node.js-22.9%2B-5FA04E?style=flat-square&logo=nodedotjs&logoColor=white)
-![Places API](https://img.shields.io/badge/Google-Places%20API%20%28New%29-4285F4?style=flat-square&logo=googlemaps&logoColor=white)
-![Dependências](https://img.shields.io/badge/depend%C3%AAncias-0-16A34A?style=flat-square)
-![Testes](https://img.shields.io/badge/testes-23%20passando-16A34A?style=flat-square)
+![Status](https://img.shields.io/badge/status-prot%C3%B3tipo-6D28D9?style=flat-square)
+![Node.js](https://img.shields.io/badge/Node.js-22.9%2B-0A0A0A?style=flat-square&logo=nodedotjs&logoColor=white)
+![Places API](https://img.shields.io/badge/Google-Places%20API%20%28New%29-0A0A0A?style=flat-square&logo=googlemaps&logoColor=white)
+![Dependências](https://img.shields.io/badge/depend%C3%AAncias-0-0A0A0A?style=flat-square)
+![Acessibilidade](https://img.shields.io/badge/WCAG-2.2%20AA-6D28D9?style=flat-square)
+![Testes](https://img.shields.io/badge/testes-31%20passando-16A34A?style=flat-square)
 ![Licença](https://img.shields.io/badge/licen%C3%A7a-MIT-555555?style=flat-square)
 
-[Como executar](#9-como-executar) · [Arquitetura](#4-arquitetura) · [Custos](#7-custos-e-limites-da-api) · [Termos e LGPD](#11-segurança-privacidade-e-termos)
+[Como executar](#10-como-executar) · [Design](#5-design-system) · [Acessibilidade](#6-acessibilidade) · [Custos](#9-custos-e-limites-da-api) · [Termos e LGPD](#12-segurança-privacidade-e-termos)
 
 <br/>
 
-<img src="docs/imagens/tela-demo.png" alt="Tela do Unseen em modo demonstração: formulário de busca à esquerda e radar com comércios fictícios coloridos por presença na web à direita" width="860" />
+<img src="docs/imagens/resultados-claro.png" alt="Tela de resultados do Unseen no tema claro: à esquerda, contadores de comércios sem site, só com rede social e com site, filtros em chips e a lista; à direita, um radar com os comércios em roxo" width="860" />
 
 <sub>Modo demonstração, com comércios fictícios. Com as chaves configuradas, o radar dá lugar ao Google Maps.</sub>
 
@@ -32,60 +33,78 @@ Os comércios do bairro que ainda não estão na internet. Ferramenta de prospec
 ## Sumário
 
 1. [Visão geral](#1-visão-geral)
-2. [Funcionalidades](#2-funcionalidades)
-3. [Como a classificação funciona](#3-como-a-classificação-funciona)
-4. [Arquitetura](#4-arquitetura)
-5. [Stack](#5-stack)
-6. [API do servidor](#6-api-do-servidor)
-7. [Custos e limites da API](#7-custos-e-limites-da-api)
-8. [Identidade visual](#8-identidade-visual)
-9. [Como executar](#9-como-executar)
-10. [Testes e qualidade](#10-testes-e-qualidade)
-11. [Segurança, privacidade e termos](#11-segurança-privacidade-e-termos)
-12. [Estrutura do repositório](#12-estrutura-do-repositório)
-13. [Roadmap e limitações](#13-roadmap-e-limitações)
-14. [Convenções](#14-convenções)
-15. [Autor](#15-autor)
-16. [Licença](#16-licença)
+2. [Como usar](#2-como-usar)
+3. [Funcionalidades](#3-funcionalidades)
+4. [Como a classificação funciona](#4-como-a-classificação-funciona)
+5. [Design system](#5-design-system)
+6. [Acessibilidade](#6-acessibilidade)
+7. [Arquitetura](#7-arquitetura)
+8. [API do servidor](#8-api-do-servidor)
+9. [Custos e limites da API](#9-custos-e-limites-da-api)
+10. [Como executar](#10-como-executar)
+11. [Testes e qualidade](#11-testes-e-qualidade)
+12. [Segurança, privacidade e termos](#12-segurança-privacidade-e-termos)
+13. [Estrutura do repositório](#13-estrutura-do-repositório)
+14. [Roadmap e limitações](#14-roadmap-e-limitações)
+15. [Convenções](#15-convenções)
+16. [Autor](#16-autor)
+17. [Licença](#17-licença)
 
 ---
 
 ## 1. Visão geral
 
-Muitos comércios de bairro têm ficha no Google Maps mas não têm site próprio: o campo "site" está vazio ou aponta para um perfil de rede social. O Unseen usa a **Google Places API (New)** para listar esses comércios em volta de um ponto, para quem vende criação de sites saber onde bater.
+Muitos comércios de bairro têm ficha no Google Maps mas não têm site próprio: o campo "site" está vazio ou aponta para um perfil de rede social. O Unseen usa a **Google Places API (New)** para encontrar esses comércios em volta de um local e mostrá-los num mapa e numa lista filtrável.
+
+O Unseen é **só um consultor**: ele consulta e mostra. Não guarda comércios, não envia mensagens e não funciona como CRM.
 
 | Módulo | Objetivo |
 |---|---|
-| **Busca por raio** | Consulta a Nearby Search por categoria, em um ou mais pontos dentro do raio |
+| **Escolha do local** | Busca de bairro, cidade ou endereço com sugestões enquanto você digita, ou a sua localização |
+| **Consulta** | Nearby Search por tipo de comércio, em um ou mais pontos dentro da distância escolhida |
 | **Classificação** | Separa cada comércio em *sem site*, *só rede social* ou *com site* |
-| **Mapa e lista** | Mostra os comércios no Google Maps e numa lista com filtros |
-| **Acompanhamento** | Marca quem já foi contatado, guardando só o ID do lugar no navegador |
-| **Modo demonstração** | Roda sem chave e sem custo, com dados fictícios e determinísticos |
+| **Resultados** | Contadores, filtros de múltipla escolha, ordenação, lista e mapa |
+| **Modo demonstração** | Roda sem chave e sem custo, com locais reais de exemplo e comércios fictícios |
 
 > O Unseen mostra o que está **cadastrado no Google Maps**. Uma ficha sem site não prova que a empresa não tem site: confira antes de abordar.
 
-## 2. Funcionalidades
+## 2. Como usar
 
-**Busca**
-- [x] Centro por geolocalização do navegador, por coordenadas ou por clique no mapa
-- [x] Raio de 200 m a 5 km e 22 categorias de comércio local
-- [x] Cobertura ampliada: divide o raio em 4 ou 9 pontos para passar do teto de 20 resultados por consulta
-- [x] Estimativa do número de consultas pagas antes de buscar, com limite configurável no servidor
-- [x] Aviso quando alguma consulta bateu no teto de 20 resultados
-- [x] Link compartilhável: a busca fica na URL (`?lat=…&lng=…&raio=…&cat=…&cob=…`)
+```mermaid
+flowchart LR
+  A[Onde procurar<br/>bairro, cidade ou endereço] --> B[Distância<br/>500 m a 5 km]
+  B --> C[Tipos de comércio<br/>vários ao mesmo tempo]
+  C --> D[Cobertura<br/>rápida, ampla ou máxima]
+  D --> E[Resultados<br/>filtros, lista e mapa]
+```
+
+A tela tem duas abas: **Consulta**, com as quatro etapas, e **Resultados**, que se abre sozinha depois da busca e mostra quantos comércios foram encontrados. O botão **Editar** volta para a consulta sem perder as escolhas.
+
+<img src="docs/imagens/consulta-escuro.png" alt="Etapa de consulta do Unseen no tema escuro: local Pinheiros escolhido, distância de 1 km e a lista de tipos de comércio" width="860" />
+
+## 3. Funcionalidades
+
+**Consulta**
+- [x] Busca de local com sugestões (Places Autocomplete), navegável por teclado
+- [x] "Usar minha localização" pelo navegador
+- [x] Distância em controle segmentado: 500 m, 1 km, 2 km ou 5 km
+- [x] 22 tipos de comércio em 6 grupos, com "Todos/Nenhum" por grupo e seleção múltipla
+- [x] Cobertura rápida, ampla ou máxima (1, 4 ou 9 pontos de busca) para passar do teto de 20 resultados
+- [x] Número de consultas pagas mostrado antes de consultar, com bloqueio acima do limite
+- [x] Link compartilhável: a consulta fica na URL (`?local=…&lat=…&lng=…&raio=…&cat=…&cob=…`)
 
 **Resultados**
-- [x] Contadores por classificação, que também funcionam como filtros
-- [x] Ordenação: sem site primeiro, depois por distância
-- [x] Telefone clicável, link de WhatsApp para celulares brasileiros e link para a ficha no Google Maps
-- [x] Descarta comércios fechados definitivamente e duplicados entre categorias
-- [x] "Marcar como contatado" e "Ocultar já contatados", salvos no navegador
+- [x] Contadores de sem site, só rede social e com site
+- [x] Filtros de múltipla escolha, combináveis:
+  - **Presença na web:** sem site, só rede social, com site
+  - **Contato e reputação:** com telefone, com WhatsApp, nota 4 ou mais, 50+ avaliações
+  - **Tipo:** os tipos encontrados, com a contagem de cada um
+- [x] Ordenação por prioridade (sem site primeiro), proximidade ou número de avaliações
+- [x] Ações por comércio: ligar, WhatsApp (celulares brasileiros), ficha no Google Maps e copiar os dados
+- [x] Lista e mapa sincronizados: clicar num comércio destaca o outro lado
+- [x] Aviso quando alguma consulta chegou ao teto de 20 resultados
 
-**Planejado**
-- [ ] Busca por endereço (Geocoding ou Autocomplete)
-- [ ] Notas por comércio e status do funil (contatado, respondeu, fechado)
-
-## 3. Como a classificação funciona
+## 4. Como a classificação funciona
 
 ```mermaid
 flowchart LR
@@ -98,67 +117,96 @@ flowchart LR
 
 Contam como **só rede social**: `instagram.com`, `facebook.com`, `fb.com`, `fb.me`, `tiktok.com`, `linktr.ee`, `linkin.bio`, `beacons.ai`, `bio.link`, `wa.me`, `whatsapp.com`, `ifood.com.br` e `business.site` (os sites gratuitos do Google, desativados em 2024). A lista fica em [`src/classify.js`](src/classify.js).
 
-## 4. Arquitetura
+## 5. Design system
+
+Preto e branco na estrutura; **roxo só onde pede atenção**: o selo "sem site", o foco do teclado, o item ativo e a área de busca no mapa. Os dois temas seguem o sistema operacional (`prefers-color-scheme`).
+
+| Token | Claro | Escuro | Uso |
+|---|---|---|---|
+| `--bg` | `#FFFFFF` | `#000000` | Fundo |
+| `--surface` | `#FFFFFF` | `#161618` | Cartões, campos |
+| `--text` | `#0A0A0A` | `#F5F5F7` | Texto e botão principal |
+| `--text-3` | `#6E6E73` | `#A1A1A6` | Texto secundário |
+| `--line-strong` | `#8E8E93` | `#7C7C80` | Borda de controles |
+| `--accent` | `#6D28D9` | `#A78BFA` | Roxo dos detalhes |
+| `--accent-soft` | `#F3EEFF` | `#221A38` | Fundo de destaque |
+
+**Componentes**
+- **Controle segmentado** (abas, distância, cobertura, lista/mapa): rádios nativos estilizados.
+- **Chips** de múltipla escolha: checkboxes nativos, com marca de "✓" além da cor.
+- **Selo de presença na web:** texto e forma diferentes para cada estado (ponto cheio, anel e quadrado), não só cor.
+- **Cabeçalho translúcido** com desfoque, **barra de ação fixa** no rodapé do painel e **esqueleto** de carregamento.
+
+**Tipografia:** a fonte do sistema (SF Pro no Apple, Segoe UI no Windows), em escala de 13 a 26 px, com números tabulares nos contadores. **Espaçamento** em base 4 e **cantos** de 8, 12 e 16 px, inspirados nas diretrizes de interface da Apple (HIG).
+
+Os tokens estão no topo de [`public/styles.css`](public/styles.css), com a razão de contraste anotada em cada cor.
+
+## 6. Acessibilidade
+
+Feito para cumprir a **WCAG 2.2 nível AA**.
+
+| Critério | Como foi atendido |
+|---|---|
+| 1.3.1 Informação e relações | Marcos (`header`, `main`, `section`), títulos em ordem, `fieldset` e `legend` em todo grupo de opções |
+| 1.4.1 Uso de cor | Estados com texto e forma, não só cor |
+| 1.4.3 / 1.4.11 Contraste | Todo texto medido acima de **4,5:1** (texto principal a **19,8:1**); bordas de controle e foco acima de **3:1**, nos dois temas |
+| 1.4.10 Refluxo | Sem rolagem horizontal a 375 px de largura e com zoom de 200% |
+| 2.1.1 Teclado | Tudo funciona por teclado; abas com setas, Home e End; sugestões com ↑ ↓ Enter Esc |
+| 2.4.1 Pular blocos | Link "Ir para a consulta" |
+| 2.4.7 / 2.4.11 Foco | Anel de foco roxo de 3 px; rolagem com margem para o foco não ficar sob o cabeçalho e a barra fixa |
+| 2.5.8 Tamanho do alvo | Alvos de **32 a 52 px** (o mínimo AA é 24 px) |
+| 3.3.1 / 3.3.2 Erros e rótulos | Todo campo tem rótulo visível; erros em texto, ligados ao campo (`aria-describedby`, `aria-invalid`) |
+| 4.1.2 / 4.1.3 Nome, função e mensagens | Combobox no padrão ARIA APG; resultados, sugestões e cópias anunciados numa região `aria-live` |
+
+Também respeita `prefers-reduced-motion` (desliga animações), `prefers-contrast: more` (reforça bordas) e o modo de alto contraste do Windows (`forced-colors`).
+
+**Como foi verificado:** medição de contraste de todos os textos renderizados nos dois temas, navegação só por teclado, teste com 375 px de largura e com o equivalente a 200% de zoom. **Ainda não foi feito:** teste com leitor de tela real (NVDA ou VoiceOver).
+
+## 7. Arquitetura
 
 ```mermaid
 flowchart LR
-  U[Navegador<br/>public/] -->|POST /api/search| S[Servidor Node<br/>src/server.js]
-  S -->|Nearby Search<br/>chave secreta| P[Places API New]
+  U[Navegador<br/>public/] -->|GET /api/autocomplete| S[Servidor Node<br/>src/server.js]
+  U -->|"GET /api/place/:id"| S
+  U -->|POST /api/search| S
+  S -->|chave secreta| P[Places API New]
   S -.->|sem chave| D[Modo demonstração<br/>src/mock.js]
   U -->|chave pública| M[Maps JavaScript API]
 ```
 
-- **Servidor:** guarda a chave da Places API, valida a busca, monta a grade de pontos, faz as consultas com no máximo 4 em paralelo e devolve os comércios já classificados. A chave nunca chega ao navegador.
-- **Navegador:** HTML, CSS e JavaScript sem framework. O mapa usa uma segunda chave, pública e restrita ao seu domínio.
-- **Modo demonstração:** se `GOOGLE_PLACES_API_KEY` não estiver definida, o servidor troca a Places API por um gerador de comércios fictícios. Sem chave de mapa, a tela mostra um radar sem mapa de fundo.
+- **Servidor:** guarda a chave da Places API, valida as entradas, monta a grade de pontos, faz até 4 consultas em paralelo e devolve os comércios já classificados. A chave nunca chega ao navegador.
+- **Navegador:** HTML, CSS e módulos JavaScript, sem framework e sem etapa de build. Cada módulo tem uma responsabilidade: [`api.js`](public/js/api.js), [`combobox.js`](public/js/combobox.js), [`results.js`](public/js/results.js), [`map.js`](public/js/map.js) e [`main.js`](public/js/main.js).
+- **Desempenho:** sugestões com espera de 220 ms e cancelamento das consultas antigas (`AbortController`); lista montada de uma vez (`DocumentFragment`); cartões fora da tela não são desenhados (`content-visibility`); marcadores do mapa reaproveitados entre filtros; Google Maps carregado só quando há chave.
+- **Modo demonstração:** sem `GOOGLE_PLACES_API_KEY`, o servidor usa 20 bairros de exemplo e um gerador de comércios fictícios. Sem chave de mapa, a tela mostra um radar sem mapa de fundo.
 
-## 5. Stack
-
-| Camada | Tecnologia |
-|---|---|
-| Servidor | Node.js 22.9+ (`node:http` e `fetch` nativos), sem dependências |
-| Dados | [Places API (New): Nearby Search](https://developers.google.com/maps/documentation/places/web-service/nearby-search) |
-| Mapa | [Maps JavaScript API](https://developers.google.com/maps/documentation/javascript) com `AdvancedMarkerElement` |
-| Interface | HTML, CSS e JavaScript (módulos ES) |
-| Testes | `node:test` e `node:assert` |
-
-## 6. API do servidor
+## 8. API do servidor
 
 | Rota | Descrição |
 |---|---|
-| `GET /api/config` | Modo (real ou demonstração), chave pública do mapa, categorias e limites |
-| `POST /api/search` | Faz a busca e devolve os comércios classificados |
+| `GET /api/config` | Modo, chave pública do mapa, categorias, grupos e limites |
+| `GET /api/autocomplete?q=…&session=…` | Sugestões de locais (Places Autocomplete) |
+| `GET /api/place/:id?session=…` | Coordenadas e endereço do local escolhido (Place Details, só `id`, `location` e `formattedAddress`) |
+| `POST /api/search` | Faz a consulta e devolve os comércios classificados |
 
 Corpo de `POST /api/search`:
 
 ```json
-{ "lat": -23.5503, "lng": -46.6339, "radius": 1000, "types": ["bakery", "beauty_salon"], "density": 1 }
+{ "lat": -23.567, "lng": -46.702, "radius": 1000, "types": ["bakery", "beauty_salon"], "density": 1 }
 ```
 
 A resposta traz `results` (nome, endereço, distância, classificação, telefone, WhatsApp, link do Maps, nota) e `stats` (consultas feitas, que falharam, que bateram no teto, e contagem por classificação).
 
-## 7. Custos e limites da API
+## 9. Custos e limites da API
 
-- **Cada consulta** é uma chamada à Nearby Search para **uma categoria em um ponto**. Uma busca com 6 categorias e cobertura máxima (9 pontos) faz **54 consultas**.
+- **Cada consulta** é uma chamada à Nearby Search para **um tipo em um ponto**. Uma busca com 6 tipos e cobertura máxima (9 pontos) faz **54 consultas**.
 - **Pedir o site e o telefone** coloca a consulta na faixa **Nearby Search Enterprise**, a mais cara da Nearby Search. Veja os valores e a cota gratuita mensal na [tabela de preços do Google Maps Platform](https://developers.google.com/maps/billing-and-pricing/pricing).
-- **Teto de 20 resultados por consulta.** Em áreas densas, aumente a cobertura ou reduza o raio. A interface avisa quando o teto foi atingido.
-- **Proteções do servidor:** no máximo `MAX_REQUESTS_PER_SEARCH` consultas por busca (padrão **30**) e **20 buscas a cada 10 minutos** por IP.
+- **Sugestões de local** usam um token de sessão: a digitação e a escolha final contam como uma sessão de Autocomplete.
+- **Teto de 20 resultados por consulta.** Em áreas movimentadas, aumente a cobertura ou reduza a distância. A interface avisa quando o teto foi atingido.
+- **Proteções do servidor:** no máximo `MAX_REQUESTS_PER_SEARCH` consultas por busca (padrão **30**), **20 buscas** e **200 sugestões** a cada 10 minutos por IP.
 
 > **Recomendado:** defina um alerta de orçamento e uma cota diária para a Places API no Google Cloud antes de usar a chave real.
 
-## 8. Identidade visual
-
-| Token | Cor | Uso |
-|---|---|---|
-| `--ink` | `#14213D` | Texto, cabeçalho e logo |
-| `--sem-site` | `#E4572E` | Comércio sem site e botão principal |
-| `--fraca` | `#D98E04` | Comércio só com rede social |
-| `--com-site` | `#8A94A6` | Comércio com site |
-| `--paper` | `#F7F5F0` | Fundo |
-
-**Fontes:** as do sistema (`system-ui`). O logo fica em [`docs/marca/logo.svg`](docs/marca/logo.svg).
-
-## 9. Como executar
+## 10. Como executar
 
 **Pré-requisitos:** Node.js **22.9 ou mais recente** (testado no 24.17). Para dados reais: um projeto no Google Cloud com faturamento ativo.
 
@@ -170,7 +218,7 @@ cd Unseen
 npm run demo                   # http://localhost:3000
 ```
 
-Não há `npm install`: o projeto não tem dependências.
+Não há `npm install`: o projeto não tem dependências. No modo demonstração, experimente buscar "Pinheiros", "Copacabana" ou "Savassi".
 
 ### Com dados reais
 
@@ -203,19 +251,20 @@ npm start                      # http://localhost:3000
 
 > **Atenção:** o `.env` é ignorado pelo git. Nunca versione chaves reais.
 
-## 10. Testes e qualidade
+## 11. Testes e qualidade
 
 Execução de 07/12/2026, Node.js 24.17:
 
 | Tipo | Comando | Resultado |
 |---|---|---|
-| Unitários e integração | `npm test` | **23 de 23** passaram |
-| Manual no navegador | `npm run demo` | Busca, radar, filtros, seleção e "contatado" conferidos em modo demonstração |
+| Unitários e integração | `npm test` | **31 de 31** passaram |
+| Manual no navegador | `npm run demo` | Sugestões por teclado, consulta, filtros combinados, ordenação, lista e mapa conferidos nos temas claro e escuro, a 1366 px e a 375 px |
+| Acessibilidade | Medição no navegador | Contraste de todos os textos, alvos de toque, nomes acessíveis e refluxo a 200% |
 | Com a Places API real | `npm start` | **Pendente:** ainda não rodado com chave real |
 
-Os testes cobrem classificação de sites, link de WhatsApp, cálculo de distância e grade, validação da busca, remoção de duplicados e fechados, falha parcial e total das consultas, o modo demonstração e o servidor HTTP. As chamadas à Places API usam um `fetch` simulado que confere a URL, a chave no cabeçalho e a máscara de campos, sem gastar cota.
+Os testes cobrem classificação de sites, link de WhatsApp, distância e grade, validação de entradas, remoção de duplicados e fechados, falha parcial e total, as rotas de sugestão e de local (com o token de sessão e a máscara de campos) e o servidor HTTP. As chamadas ao Google usam um `fetch` simulado, sem gastar cota.
 
-## 11. Segurança, privacidade e termos
+## 12. Segurança, privacidade e termos
 
 **Segredos**
 - A chave da Places API fica só no servidor e vai no cabeçalho `X-Goog-Api-Key`, nunca na URL.
@@ -226,59 +275,71 @@ Os testes cobrem classificação de sites, link de WhatsApp, cálculo de distân
 - Textos vindos da API entram na página como texto, nunca como HTML.
 
 **Servidor**
-- Validação de coordenadas, raio, categorias e cobertura; corpo limitado a 10 KB; bloqueio de *path traversal*; limite de buscas por IP.
+- Validação de coordenadas, distância, tipos, cobertura, texto de busca, ID de local e token de sessão; corpo limitado a 10 KB; bloqueio de *path traversal*; limite de uso por IP.
 
 **Termos do Google Maps Platform**
-- O app **não guarda o conteúdo das fichas**: nada vai para banco ou arquivo. No navegador fica só o `place_id` dos comércios marcados como contatados, que os termos permitem guardar.
+- O Unseen **não guarda nada**: nem no servidor, nem no navegador. Cada consulta é feita na hora.
 - Com dados reais, os comércios aparecem num **mapa do Google**, e a lista mostra a atribuição "Dados de empresas: Google Maps". O radar sem mapa de fundo só aparece no modo demonstração.
-- Por isso não há exportação para planilha: copiar o conteúdo da Places API em massa contraria os [termos de serviço](https://cloud.google.com/maps-platform/terms).
+- Por isso não há exportação para planilha: copiar em massa o conteúdo da Places API contraria os [termos de serviço](https://cloud.google.com/maps-platform/terms). O botão "Copiar" copia um comércio por vez, para uso manual.
 
 **LGPD**
 - Telefones de MEIs e autônomos podem ser **dados pessoais** (Lei 13.709/2018, art. 5º, I). Ao abordar, apresente-se, diga onde encontrou o contato e respeite quem pedir para não ser mais procurado (art. 18).
 
-## 12. Estrutura do repositório
+## 13. Estrutura do repositório
 
 ```text
 Unseen/
-├── public/                 interface: index.html, app.js, styles.css, logo.svg
+├── public/
+│   ├── index.html          estrutura semântica da interface
+│   ├── styles.css          design system: tokens, componentes, temas
+│   └── js/
+│       ├── main.js         fluxo da consulta, abas e estado
+│       ├── combobox.js     busca de local (padrão ARIA APG)
+│       ├── results.js      filtros, ordenação e cartões
+│       ├── map.js          Google Maps ou radar de demonstração
+│       ├── api.js          chamadas ao servidor
+│       ├── dom.js          criação de elementos, ícones e avisos
+│       └── format.js       números, distâncias e rótulos
 ├── src/
-│   ├── server.js           servidor HTTP, rotas, cabeçalhos e limite por IP
-│   ├── places.js           cliente da Nearby Search e máscara de campos
-│   ├── search.js           grade x categorias, duplicados, filtro e ordenação
+│   ├── server.js           servidor HTTP, rotas, cabeçalhos e limites
+│   ├── places.js           Nearby Search, Autocomplete e Place Details
+│   ├── search.js           grade x tipos, duplicados, filtro e ordem
 │   ├── classify.js         sem site, só rede social ou com site
-│   ├── geo.js              distância e grade de pontos de busca
-│   ├── phone.js            link de WhatsApp para celular brasileiro
-│   ├── validate.js         validação da busca e estimativa de consultas
-│   ├── categories.js       categorias oferecidas (tipos da Places API)
-│   └── mock.js             comércios fictícios do modo demonstração
+│   ├── validate.js         validação das entradas
+│   ├── geo.js              distância e grade de pontos
+│   ├── phone.js            link de WhatsApp
+│   ├── categories.js       tipos e grupos de comércio
+│   └── mock.js             dados do modo demonstração
 ├── test/                   testes com node:test
 ├── docs/                   logo e imagens do README
 ├── .env.example            modelo das variáveis (sem segredos)
 └── README.md
 ```
 
-## 13. Roadmap e limitações
+## 14. Roadmap e limitações
 
 | Fase | Entrega | Status |
 |---|---|---|
-| 0 | Busca por raio, classificação, lista, filtros e modo demonstração | ✅ |
-| 1 | Validar com chave real e ajustar a lista de domínios de "só rede social" | pendente |
-| 2 | Busca por endereço e notas por comércio | planejado |
-| 3 | Deploy com autenticação, para não expor a cota | planejado |
+| 0 | Consulta por raio, classificação, lista e modo demonstração | ✅ |
+| 1 | Novo design, busca de local, filtros de múltipla escolha e acessibilidade AA | ✅ |
+| 2 | Validar com chave real e ajustar a lista de domínios de "só rede social" | pendente |
+| 3 | Teste com leitor de tela (NVDA e VoiceOver) | pendente |
+| 4 | Deploy com autenticação, para não expor a cota | planejado |
 
 **Limitações atuais**
-1. A Nearby Search devolve no máximo **20 comércios por consulta**; a cobertura ampliada ajuda, mas custa mais.
+1. A Nearby Search devolve no máximo **20 comércios por consulta**; a cobertura maior ajuda, mas custa mais.
 2. Depende do que está na ficha do Google: comércios sem ficha não aparecem, e fichas desatualizadas geram falsos "sem site".
-3. O limite por IP fica em memória e zera quando o servidor reinicia.
-4. O app não tem login. Não o publique na internet sem proteger o acesso, ou qualquer pessoa gasta a sua cota.
+3. Os pontos do radar de demonstração não recebem foco do teclado; a lista ao lado tem as mesmas informações.
+4. O limite por IP fica em memória e zera quando o servidor reinicia.
+5. O app não tem login. Não o publique na internet sem proteger o acesso, ou qualquer pessoa gasta a sua cota.
 
-## 14. Convenções
+## 15. Convenções
 
 - Commits em português, no padrão [Conventional Commits](https://www.conventionalcommits.org/pt-br)
 - Branches: `feat/<nome>` e `fix/<nome>`
 - Código em inglês e textos da interface em português
 
-## 15. Autor
+## 16. Autor
 
 <table>
 <tr>
@@ -291,12 +352,12 @@ Unseen/
 
 **Idealização e desenvolvimento.**
 
-Ferramenta criada para prospectar clientes de criação de sites entre os comércios do bairro.
+Ferramenta criada para encontrar, entre os comércios do bairro, quem ainda não está na internet.
 
 </td>
 </tr>
 </table>
 
-## 16. Licença
+## 17. Licença
 
 [MIT](LICENSE). Os dados exibidos com a chave real pertencem ao Google e seguem os termos do Google Maps Platform.
