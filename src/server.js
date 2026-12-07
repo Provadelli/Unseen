@@ -29,7 +29,7 @@ const CSP = [
   "script-src 'self' https://unpkg.com https://*.googleapis.com https://*.gstatic.com *.google.com https://*.ggpht.com *.googleusercontent.com blob:",
   "img-src 'self' https://tile.openstreetmap.org https://*.googleapis.com https://*.gstatic.com *.google.com *.googleusercontent.com data:",
   "frame-src *.google.com",
-  "connect-src 'self' https://overpass-api.de https://overpass.kumi.systems https://maps.mail.ru https://*.googleapis.com *.google.com https://*.gstatic.com data: blob:",
+  "connect-src 'self' https://overpass-api.de https://overpass.kumi.systems https://maps.mail.ru https://nominatim.openstreetmap.org https://*.googleapis.com *.google.com https://*.gstatic.com data: blob:",
   "font-src 'self' https://fonts.gstatic.com",
   "style-src 'self' 'unsafe-inline' https://unpkg.com https://fonts.googleapis.com",
   "worker-src blob:",

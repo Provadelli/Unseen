@@ -1,7 +1,7 @@
 // Unseen · consulta de comércios sem site.
 // Fluxo: 1) escolher o local  2) distância  3) tipos  4) cobertura  →  resultados com filtros.
 import { getConfig, getPlace, getSuggestions, newSessionToken, searchBusinesses } from './api.js';
-import { osmSearch } from '../core/osm.js';
+import { osmSearchWithFallback } from '../core/osm.js';
 import { searchBusinessesOsm } from '../core/search.js';
 import { setupCombobox } from './combobox.js';
 import { $, $$, announce, h } from './dom.js';
@@ -273,7 +273,7 @@ async function runSearch(e) {
  * do próprio IP, em vez de todos dividirem os IPs compartilhados do servidor.
  */
 async function searchOsmInBrowser(query, signal) {
-  const result = await searchBusinessesOsm(query, (q) => osmSearch(q, { userAgent: null, signal }));
+  const result = await searchBusinessesOsm(query, (q) => osmSearchWithFallback(q, { signal }));
   return { mock: false, provider: 'osm', query, ...result };
 }
 
@@ -291,6 +291,7 @@ function renderAttribution(data) {
 function renderNotice(data) {
   const notes = [];
   if (data.provider === 'osm') {
+    notes.push(...data.warnings);
     if (data.stats.saturatedRequests > 0) notes.push('A área tem muitos comércios e nem todos vieram. Diminua a distância ou os tipos.');
   } else if (data.stats.saturatedRequests > 0) {
     notes.push(`${plural(data.stats.saturatedRequests, 'consulta chegou', 'consultas chegaram')} ao teto de 20 resultados: deve haver mais comércios. Use uma cobertura maior ou uma distância menor.`);

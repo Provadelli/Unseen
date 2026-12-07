@@ -84,13 +84,14 @@ export async function searchBusinesses(query, fetchPlaces, { concurrency = 4 } =
  * @param {(query: object) => Promise<{ places: object[], saturated: boolean }>} fetchOsm
  */
 export async function searchBusinessesOsm(query, fetchOsm) {
-  const { places, saturated } = await fetchOsm(query);
-  return finalize(query, [{ places, type: query.types[0] }], {
+  const { places, saturated, source = 'overpass', warnings = [] } = await fetchOsm(query);
+  const result = finalize(query, [{ places, type: query.types[0] }], {
     requests: 1,
     failedRequests: 0,
     saturatedRequests: saturated ? 1 : 0,
-    warnings: [],
+    warnings,
   });
+  return { ...result, source };
 }
 
 /** Remove duplicados, descarta o que está fora do raio ou fechado e ordena (sem site primeiro). */

@@ -1,7 +1,10 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { CATEGORIES } from '../public/core/categories.js';
-import { OSM_RULES, buildOverpassQuery, osmAutocomplete, osmSearch, osmToPlace, phoneFrom } from '../public/core/osm.js';
+import {
+  NOMINATIM_TAGS, OSM_RULES, buildOverpassQuery, nominatimSearch, nominatimToElement, osmAutocomplete, osmSearch,
+  osmSearchWithFallback, osmToPlace, phoneFrom, viewbox,
+} from '../public/core/osm.js';
 import { createHandler, optionsFromEnv } from '../src/server.js';
 
 const CENTER = { lat: -23.5617, lng: -46.6826 };
@@ -138,6 +141,52 @@ describe('osmSearch e osmAutocomplete', () => {
     assert.deepEqual(out[0], { id: 'osm_N1', main: 'Pinheiros', secondary: 'São Paulo', lat: -23.56, lng: -46.70 });
     assert.equal(out[1].main, 'Rua Dois, 5');
     assert.match(fetchImpl.calls[0].url, /bbox=/);
+  });
+});
+
+describe('reserva no Nominatim', () => {
+  const query = { ...CENTER, radius: 1000, types: ['bakery', 'barber_shop'], density: 1 };
+  const hit = (id, extra = {}) => ({
+    osm_type: 'node', osm_id: id, lat: String(CENTER.lat), lon: String(CENTER.lng), category: 'shop', type: 'bakery',
+    name: `Padaria ${id}`, address: { road: 'Rua Um', house_number: '1', suburb: 'Centro', city: 'São Paulo' }, extratags: null, ...extra,
+  });
+
+  it('todo tipo tem tags no Nominatim e a caixa envolve o raio', () => {
+    for (const c of CATEGORIES) assert.ok(NOMINATIM_TAGS[c.type]?.length, c.type);
+    const [w, n, e, so] = viewbox(query).split(',').map(Number);
+    assert.ok(w < CENTER.lng && e > CENTER.lng && n > CENTER.lat && so < CENTER.lat);
+    assert.ok(Math.abs(n - CENTER.lat - 1000 / 111320) < 1e-5);
+  });
+
+  it('converte o resultado em elemento do OSM', () => {
+    const el = nominatimToElement(hit(7, { extratags: { website: 'https://x.com.br' } }));
+    assert.deepEqual(el.tags, { website: 'https://x.com.br', name: 'Padaria 7', shop: 'bakery', 'addr:street': 'Rua Um', 'addr:housenumber': '1', 'addr:suburb': 'Centro', 'addr:city': 'São Paulo' });
+    assert.equal(osmToPlace(el, ['bakery']).websiteUri, 'https://x.com.br');
+  });
+
+  it('uma consulta por tag, sem repetir tags nem comércios', async () => {
+    const fetchImpl = fakeFetch({ body: [hit(1), hit(2)] }, { body: [hit(2)] }, { body: [hit(3, { type: 'hairdresser', extratags: { hairdresser: 'barber' } })] });
+    const r = await nominatimSearch(query, { fetchImpl, delayMs: 0 });
+    assert.deepEqual(fetchImpl.calls.map((c) => new URL(c.url).searchParams.get('q')), ['[shop=bakery]', '[shop=pastry]', '[shop=barber]', '[shop=hairdresser]']);
+    assert.equal(new URL(fetchImpl.calls[0].url).searchParams.get('bounded'), '1');
+    assert.deepEqual(r.places.map((p) => p.primaryType).sort(), ['bakery', 'bakery', 'barber_shop']);
+  });
+
+  it('Overpass fora do ar cai no Nominatim, com aviso', async () => {
+    const fetchImpl = async (url) => (String(url).includes('nominatim')
+      ? new Response(JSON.stringify([hit(1)]))
+      : new Response('cheio', { status: 502 }));
+    const r = await osmSearchWithFallback({ ...query, types: ['bakery'] }, { fetchImpl, overpass: { retryDelays: [] }, nominatim: { delayMs: 0 } });
+    assert.equal(r.source, 'nominatim');
+    assert.equal(r.places.length, 1);
+    assert.match(r.warnings[0], /reserva/);
+  });
+
+  it('Overpass respondendo não chama o Nominatim', async () => {
+    const fetchImpl = fakeFetch({ body: { elements: [node(1, { name: 'P', shop: 'bakery' })] } });
+    const r = await osmSearchWithFallback(query, { fetchImpl });
+    assert.equal(r.source, 'overpass');
+    assert.ok(fetchImpl.calls.every((c) => !c.url.includes('nominatim')));
   });
 });
 

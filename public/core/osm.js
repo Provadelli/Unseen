@@ -246,3 +246,112 @@ export async function osmAutocomplete({ input, fetchImpl = fetch, userAgent = DE
   }
   return out;
 }
+
+// ---------- Reserva: Nominatim ----------
+// Quando nenhum servidor do Overpass responde, buscamos no Nominatim, o buscador oficial do OSM.
+// Política: no máximo 1 pedido por segundo e até 40 resultados por pedido.
+// https://operations.osmfoundation.org/policies/nominatim/
+
+export const NOMINATIM_ENDPOINT = 'https://nominatim.openstreetmap.org/search';
+const NOMINATIM_LIMIT = 40;
+
+/** Tags pesquisadas no Nominatim para cada tipo (uma consulta por tag). */
+export const NOMINATIM_TAGS = {
+  barber_shop: ['shop=barber', 'shop=hairdresser'],
+  beauty_salon: ['shop=beauty', 'shop=hairdresser', 'shop=nails'],
+  bakery: ['shop=bakery', 'shop=pastry'],
+  cafe: ['amenity=cafe'],
+  bar: ['amenity=bar', 'amenity=pub'],
+  restaurant: ['amenity=restaurant', 'amenity=fast_food'],
+  dentist: ['amenity=dentist'],
+  veterinary_care: ['amenity=veterinary'],
+  pet_store: ['shop=pet'],
+  gym: ['leisure=fitness_centre'],
+  car_wash: ['amenity=car_wash'],
+  car_repair: ['shop=car_repair', 'shop=tyres'],
+  clothing_store: ['shop=clothes', 'shop=shoes', 'shop=boutique'],
+  florist: ['shop=florist'],
+  hardware_store: ['shop=hardware', 'shop=doityourself'],
+  furniture_store: ['shop=furniture'],
+  real_estate_agency: ['office=estate_agent'],
+  accounting: ['office=accountant'],
+  laundry: ['shop=laundry', 'shop=dry_cleaning'],
+  electrician: ['craft=electrician'],
+  plumber: ['craft=plumber'],
+  locksmith: ['shop=locksmith', 'craft=locksmith'],
+};
+
+/** Converte um resultado do Nominatim (com extratags e endereço) no formato de elemento do Overpass. */
+export function nominatimToElement(x) {
+  const a = x.address ?? {};
+  const tags = {
+    ...(x.extratags ?? {}),
+    name: x.name || undefined,
+    [x.category]: x.type,
+    'addr:street': a.road,
+    'addr:housenumber': a.house_number,
+    'addr:suburb': a.suburb ?? a.neighbourhood,
+    'addr:city': a.city ?? a.town ?? a.village,
+  };
+  for (const k of Object.keys(tags)) if (tags[k] === undefined) delete tags[k];
+  return { type: x.osm_type, id: x.osm_id, lat: Number(x.lat), lon: Number(x.lon), tags };
+}
+
+/** Caixa (oeste, norte, leste, sul) que envolve o círculo da busca. */
+export function viewbox({ lat, lng, radius }) {
+  const dLat = radius / 111320;
+  const dLng = radius / (111320 * Math.cos((lat * Math.PI) / 180));
+  return [lng - dLng, lat + dLat, lng + dLng, lat - dLat].map((v) => v.toFixed(6)).join(',');
+}
+
+export async function nominatimSearch(query, { fetchImpl = fetch, signal, userAgent = DEFAULT_USER_AGENT, delayMs = 1100 } = {}) {
+  const tags = [...new Set(query.types.flatMap((t) => NOMINATIM_TAGS[t] ?? []))];
+  const box = viewbox(query);
+  const byId = new Map();
+  let saturated = 0;
+  let failed = 0;
+  for (const [i, tag] of tags.entries()) {
+    if (i > 0) await sleep(delayMs);
+    signal?.throwIfAborted();
+    const params = new URLSearchParams({
+      q: `[${tag}]`, viewbox: box, bounded: '1', format: 'jsonv2',
+      extratags: '1', addressdetails: '1', limit: String(NOMINATIM_LIMIT), 'accept-language': 'pt-BR',
+    });
+    try {
+      const headers = { Accept: 'application/json' };
+      if (userAgent) headers['User-Agent'] = userAgent;
+      const res = await fetchImpl(`${NOMINATIM_ENDPOINT}?${params}`, { headers, signal: withTimeout(signal, 15000) });
+      if (!res.ok) throw new OsmError(res.status === 429 ? 429 : 502, BUSY_MESSAGE);
+      const list = await res.json();
+      if (list.length >= NOMINATIM_LIMIT) saturated++;
+      for (const x of list) byId.set(`${x.osm_type}${x.osm_id}`, nominatimToElement(x));
+    } catch (error) {
+      if (signal?.aborted) throw error;
+      failed++;
+    }
+  }
+  if (failed === tags.length) throw new OsmError(429, BUSY_MESSAGE);
+  const elements = [...byId.values()];
+  return {
+    places: elements.map((el) => osmToPlace(el, query.types)).filter(Boolean),
+    saturated: saturated > 0,
+    failed,
+  };
+}
+
+/**
+ * Busca do navegador: tenta o Overpass por pouco tempo e, se nenhum servidor
+ * responder, usa o Nominatim. Devolve também um aviso para a tela.
+ */
+export async function osmSearchWithFallback(query, { signal, fetchImpl = fetch, userAgent = null, overpass = {}, nominatim = {} } = {}) {
+  try {
+    const r = await osmSearch(query, { signal, fetchImpl, userAgent, retryDelays: [2000], deadlineMs: 25000, ...overpass });
+    return { ...r, source: 'overpass', warnings: [] };
+  } catch (error) {
+    if (signal?.aborted) throw error;
+  }
+  const r = await nominatimSearch(query, { signal, fetchImpl, userAgent, ...nominatim });
+  const warnings = ['Os servidores principais do OpenStreetMap estão ocupados; usamos o servidor reserva (Nominatim), que traz até 40 comércios por tipo.'];
+  if (r.failed) warnings.push(`${r.failed} das consultas ao servidor reserva falharam; tente de novo para ver mais.`);
+  return { places: r.places, saturated: r.saturated, source: 'nominatim', warnings };
+}

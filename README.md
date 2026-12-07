@@ -15,7 +15,7 @@ Ferramenta de consulta para **quem cria sites**: você escolhe um bairro, cidade
 ![Places API](https://img.shields.io/badge/opcional-Google%20Places%20API-0A0A0A?style=flat-square&logo=googlemaps&logoColor=white)
 ![Dependências](https://img.shields.io/badge/depend%C3%AAncias-0-0A0A0A?style=flat-square)
 ![Acessibilidade](https://img.shields.io/badge/WCAG-2.2%20AA-6D28D9?style=flat-square)
-![Testes](https://img.shields.io/badge/testes-53%20passando-16A34A?style=flat-square)
+![Testes](https://img.shields.io/badge/testes-58%20passando-16A34A?style=flat-square)
 ![Licença](https://img.shields.io/badge/licen%C3%A7a-MIT-555555?style=flat-square)
 
 [Abrir o Unseen](https://unseen-beta.vercel.app) · [Como executar](#10-como-executar) · [Design](#5-design-system) · [Acessibilidade](#6-acessibilidade) · [Custos](#9-custos-e-limites) · [Termos e LGPD](#12-segurança-privacidade-e-termos)
@@ -186,6 +186,7 @@ flowchart LR
   U -->|"GET /api/place/:id"| S
   U -->|POST /api/search| S
   U -->|modo gratuito| O[Overpass API]
+  U -.->|reserva| N[Nominatim]
   S -->|sem chave| H[Photon]
   S -.->|com chave| P[Places API New]
   S -.->|npm run demo| D[Modo demonstração<br/>src/mock.js]
@@ -196,7 +197,7 @@ flowchart LR
 - **Servidor:** o mesmo tratador ([`createHandler`](src/server.js)) roda como servidor Node local e como **Vercel Functions** em [`api/`](api/). Guarda a chave da Places API, valida as entradas, monta a grade de pontos, faz até 4 consultas em paralelo e devolve os comércios já classificados. A chave nunca chega ao navegador.
 - **Navegador:** HTML, CSS e módulos JavaScript, sem framework e sem etapa de build. Cada módulo tem uma responsabilidade: [`api.js`](public/js/api.js), [`combobox.js`](public/js/combobox.js), [`results.js`](public/js/results.js), [`map.js`](public/js/map.js) e [`main.js`](public/js/main.js).
 - **Desempenho:** sugestões com espera de 220 ms e cancelamento das consultas antigas (`AbortController`); lista montada de uma vez (`DocumentFragment`); cartões fora da tela não são desenhados (`content-visibility`); marcadores do mapa reaproveitados entre filtros; Google Maps carregado só quando há chave.
-- **Modo gratuito:** o **navegador** consulta o Overpass direto: uma única consulta traz todos os tipos escolhidos dentro do raio, só comércios com nome. Assim cada visitante usa a cota do próprio IP, como o Overpass recomenda para ferramentas usadas por pessoas. Pelo servidor, os IPs compartilhados do Vercel batiam no limite com frequência. Os servidores públicos lotam; o código tenta três instâncias e repete com espera crescente, por até 55 segundos. As sugestões de endereço (Photon) continuam passando pelo servidor. O Leaflet 1.9.4 vem do unpkg travado por hash (SRI).
+- **Modo gratuito:** o **navegador** consulta o Overpass direto: uma única consulta traz todos os tipos escolhidos dentro do raio, só comércios com nome. Assim cada visitante usa a cota do próprio IP, como o Overpass recomenda para ferramentas usadas por pessoas. Pelo servidor, os IPs compartilhados do Vercel batiam no limite com frequência. Os servidores públicos lotam; o código tenta três instâncias por até 25 segundos. Se nenhuma responder, usa a **reserva no Nominatim**, o buscador oficial do OSM: uma consulta por tag, uma por segundo, até 40 comércios por tag, com aviso na tela. As sugestões de endereço (Photon) continuam passando pelo servidor. O Leaflet 1.9.4 vem do unpkg travado por hash (SRI).
 - **Código compartilhado:** tags do OSM, classificação, distância, telefone e ordenação ficam em [`public/core/`](public/core/), módulos sem dependências usados pelo navegador e pelo servidor.
 - **Modo demonstração:** com `npm run demo`, o servidor usa 20 bairros de exemplo e um gerador de comércios fictícios, e a tela mostra um radar sem mapa de fundo.
 
@@ -221,7 +222,8 @@ A resposta traz `results` (nome, endereço, distância, classificação, telefon
 
 **Modo gratuito (OpenStreetMap)**
 - **Sem custo e sem chave.** Overpass, Photon e os blocos do mapa são serviços públicos mantidos por voluntários e empresas que pedem **uso moderado**: o Unseen faz uma consulta por busca e não faz varreduras.
-- **Pode demorar de 15 a 50 segundos** quando os servidores públicos estão cheios. A tela avisa que a busca pode levar até 1 minuto.
+- **Pode demorar de 10 a 50 segundos** quando os servidores públicos estão cheios. A tela avisa que a busca pode levar até 1 minuto.
+- **Reserva no Nominatim:** quando o Overpass não responde, a busca usa o Nominatim, que traz no máximo **40 comércios por tag** e pede no máximo 1 consulta por segundo.
 - **Até 1.500 comércios por busca.** Acima disso, a interface pede uma distância menor.
 - Para uso intenso, a documentação do Overpass recomenda rodar uma instância própria.
 
@@ -306,14 +308,14 @@ Execução de 07/12/2026, Node.js 24.17:
 
 | Tipo | Comando | Resultado |
 |---|---|---|
-| Unitários e integração | `npm test` | **53 de 53** passaram |
+| Unitários e integração | `npm test` | **58 de 58** passaram |
 | Produção (Vercel) | `curl` nas rotas | Página, `config`, `autocomplete`, `place/:id`, `search`, erro 400 e 404 conferidos em https://unseen-beta.vercel.app |
 | Manual no navegador | `npm run demo` | Sugestões por teclado, consulta, filtros combinados, ordenação, lista e mapa conferidos nos temas claro e escuro, a 1366 px e a 375 px |
 | Acessibilidade | Medição no navegador | Contraste de todos os textos, alvos de toque, nomes acessíveis e refluxo a 200% |
-| OpenStreetMap real | `npm start` | Vila Madalena, 1 km, 6 tipos: **62 comércios**, 61 sem site. Savassi (BH), 1 km, 4 tipos, consulta saindo do navegador: **117 comércios em cerca de 10 s** |
+| OpenStreetMap real | `npm start` | Vila Madalena, 1 km, 6 tipos: **62 comércios**, 61 sem site. Savassi (BH), 1 km, 4 tipos, consulta saindo do navegador: **117 comércios em cerca de 10 s**. Com todos os Overpass fora do ar, a reserva no Nominatim trouxe **82 comércios em 12,7 s** |
 | Com a Places API real | `npm start` | **Pendente:** ainda não rodado com chave real |
 
-Os testes cobrem classificação de sites, link de WhatsApp, distância e grade, validação de entradas, remoção de duplicados e fechados, falha parcial e total, as rotas de sugestão e de local (com o token de sessão e a máscara de campos), a senha da API, o formato de requisição do Vercel e o servidor HTTP. Os testes do OpenStreetMap cobrem as tags de cada tipo, barbearia separada de salão, redes de marca descartadas, telefones em formato livre, servidor reserva, páginas de erro com status 200 e novas tentativas. As chamadas ao Google, ao Overpass e ao Photon usam um `fetch` simulado, sem rede.
+Os testes cobrem classificação de sites, link de WhatsApp, distância e grade, validação de entradas, remoção de duplicados e fechados, falha parcial e total, as rotas de sugestão e de local (com o token de sessão e a máscara de campos), a senha da API, o formato de requisição do Vercel e o servidor HTTP. Os testes do OpenStreetMap cobrem as tags de cada tipo, barbearia separada de salão, redes de marca descartadas, telefones em formato livre, servidor reserva, páginas de erro com status 200, novas tentativas e a reserva no Nominatim. As chamadas ao Google, ao Overpass e ao Photon usam um `fetch` simulado, sem rede.
 
 ## 12. Segurança, privacidade e termos
 
@@ -392,7 +394,7 @@ Unseen/
 
 **Limitações atuais**
 1. **Modo gratuito:** o OpenStreetMap é mais completo nas capitais do que no interior, não tem avaliações e muitas vezes não tem o site cadastrado. Trate "sem site" como uma pista para conferir.
-2. **Modo gratuito:** os servidores públicos do Overpass lotam; a busca pode levar até 1 minuto ou pedir para tentar de novo.
+2. **Modo gratuito:** os servidores públicos do Overpass lotam com frequência. Nesses casos a reserva no Nominatim traz menos comércios em áreas movimentadas.
 3. **Modo Google:** a Nearby Search devolve no máximo **20 comércios por consulta**; a cobertura maior ajuda, mas custa mais.
 4. Depende do que está na ficha: comércios sem ficha não aparecem, e fichas desatualizadas geram falsos "sem site".
 5. Os pontos do radar de demonstração não recebem foco do teclado; a lista ao lado tem as mesmas informações.
