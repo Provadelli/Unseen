@@ -15,7 +15,7 @@ Ferramenta de consulta para **quem cria sites**: você escolhe um bairro, cidade
 ![Places API](https://img.shields.io/badge/opcional-Google%20Places%20API-0A0A0A?style=flat-square&logo=googlemaps&logoColor=white)
 ![Dependências](https://img.shields.io/badge/depend%C3%AAncias-0-0A0A0A?style=flat-square)
 ![Acessibilidade](https://img.shields.io/badge/WCAG-2.2%20AA-6D28D9?style=flat-square)
-![Testes](https://img.shields.io/badge/testes-58%20passando-16A34A?style=flat-square)
+![Testes](https://img.shields.io/badge/testes-66%20passando-16A34A?style=flat-square)
 ![Licença](https://img.shields.io/badge/licen%C3%A7a-MIT-555555?style=flat-square)
 
 [Abrir o Unseen](https://unseen-beta.vercel.app) · [Como executar](#10-como-executar) · [Design](#5-design-system) · [Acessibilidade](#6-acessibilidade) · [Custos](#9-custos-e-limites) · [Termos e LGPD](#12-segurança-privacidade-e-termos)
@@ -62,11 +62,12 @@ Muitos comércios de bairro aparecem nos mapas mas não têm site próprio: o ca
 
 | Modo | Quando | Comércios | Mapa | Custo |
 |---|---|---|---|---|
-| **Gratuito** (padrão) | Sem `GOOGLE_PLACES_API_KEY` | OpenStreetMap, pela Overpass API; endereços pelo Photon | Leaflet com blocos do OpenStreetMap | **R$ 0**, sem chave e sem cadastro |
+| **Geoapify** (recomendado) | Com `GEOAPIFY_API_KEY` | OpenStreetMap, servido pela Places API da Geoapify; endereços pelo Photon | Leaflet com blocos do OpenStreetMap | **R$ 0**: plano grátis de 3.000 créditos por dia, cadastro sem cartão |
+| **Gratuito** (padrão) | Sem nenhuma chave | OpenStreetMap, pela Overpass API; endereços pelo Photon | Leaflet com blocos do OpenStreetMap | **R$ 0**, sem chave e sem cadastro |
 | **Google** | Com `GOOGLE_PLACES_API_KEY` | Google Places API (New) | Google Maps | Pago acima da cota gratuita; exige faturamento no Google Cloud |
 | **Demonstração** | `npm run demo` ou `MOCK=1` | Fictícios | Radar sem mapa de fundo | R$ 0, sem internet |
 
-No modo gratuito não há nota nem número de avaliações. Por isso esses filtros e a ordenação por avaliações somem da tela. A etapa de cobertura também some, porque uma única consulta cobre a área toda.
+Nos modos Geoapify e gratuito não há nota nem número de avaliações. Por isso esses filtros e a ordenação por avaliações somem da tela. A etapa de cobertura também some, porque uma única consulta cobre a área toda.
 
 O Unseen é **só um consultor**: ele consulta e mostra. Não guarda comércios, não envia mensagens e não funciona como CRM.
 
@@ -189,6 +190,7 @@ flowchart LR
   U -.->|reserva| N[Nominatim]
   S -->|sem chave| H[Photon]
   S -.->|com chave| P[Places API New]
+  S -.->|GEOAPIFY_API_KEY| G[Geoapify Places]
   S -.->|npm run demo| D[Modo demonstração<br/>src/mock.js]
   U -->|modo gratuito| L[Leaflet e blocos<br/>do OpenStreetMap]
   U -.->|modo Google| M[Maps JavaScript API]
@@ -219,6 +221,12 @@ Corpo de `POST /api/search`:
 A resposta traz `results` (nome, endereço, distância, classificação, telefone, WhatsApp, link do Maps, nota) e `stats` (consultas feitas, que falharam, que bateram no teto, e contagem por classificação).
 
 ## 9. Custos e limites
+
+**Modo Geoapify**
+- **Sem cobrança possível:** o plano Free não pede cartão. Quando os **3.000 créditos do dia** acabam, a Geoapify recusa as buscas até a cota renovar, e o Unseen refaz a mesma busca nos servidores públicos do OpenStreetMap, com um aviso na tela.
+- **Uma chamada por busca**, feita pelo servidor: a chave nunca chega ao navegador. Traz até **200 comércios**; acima disso, a interface pede uma distância menor.
+- O custo em créditos por comércio devolvido está na [tabela de detalhes de preço da Geoapify](https://www.geoapify.com/pricing-details). Uso comercial é permitido no plano grátis, com a atribuição "Powered by Geoapify" e © OpenStreetMap, que o Unseen já mostra.
+- A Geoapify não tem categoria de encanador: esse tipo fica sem resultados neste modo.
 
 **Modo gratuito (OpenStreetMap)**
 - **Sem custo e sem chave.** Overpass, Photon e os blocos do mapa são serviços públicos mantidos por voluntários e empresas que pedem **uso moderado**: o Unseen faz uma consulta por busca e não faz varreduras.
@@ -274,6 +282,7 @@ npm start                      # http://localhost:3000
 
 | Variável | Onde vai | Observação |
 |---|---|---|
+| `GEOAPIFY_API_KEY` | Servidor | **Secreta e opcional.** Ativa o modo Geoapify quando não há chave do Google |
 | `GOOGLE_PLACES_API_KEY` | Servidor | **Secreta e opcional.** Nunca no navegador nem no git. Sem ela, o app usa o OpenStreetMap |
 | `GOOGLE_MAPS_BROWSER_KEY` | Navegador | Só no modo Google. Pública por natureza; proteja restringindo por site e por API |
 | `PORT` | Servidor | Porta HTTP. Padrão `3000` |
@@ -294,7 +303,15 @@ vercel deploy                  # prévia
 vercel deploy --prod           # produção
 ```
 
-Sem variáveis, o deploy usa o **modo gratuito**, com dados do OpenStreetMap. Para trocar pelo Google:
+Sem variáveis, o deploy usa o **modo gratuito**, com dados do OpenStreetMap.
+
+**Para usar a Geoapify** (grátis, sem cartão):
+
+1. Crie uma conta em [myprojects.geoapify.com](https://myprojects.geoapify.com/), crie um projeto e copie a **API key**.
+2. Em *Settings → Environment Variables* do projeto no Vercel, crie `GEOAPIFY_API_KEY` com a chave, marcada como **Sensitive**.
+3. Faça um novo deploy. O selo no topo muda para "Gratuito · Geoapify".
+
+Para trocar pelo Google:
 
 1. Defina `GOOGLE_PLACES_API_KEY`, `GOOGLE_MAPS_BROWSER_KEY` e **`APP_PASSWORD`** em *Settings → Environment Variables* do projeto (ou com `vercel env add`).
 2. Inclua o domínio do Vercel (`https://unseen-beta.vercel.app/*`) nas restrições de site da chave do navegador.
@@ -308,14 +325,16 @@ Execução de 07/12/2026, Node.js 24.17:
 
 | Tipo | Comando | Resultado |
 |---|---|---|
-| Unitários e integração | `npm test` | **58 de 58** passaram |
+| Unitários e integração | `npm test` | **66 de 66** passaram |
 | Produção (Vercel) | `curl` nas rotas | Página, `config`, `autocomplete`, `place/:id`, `search`, erro 400 e 404 conferidos em https://unseen-beta.vercel.app |
 | Manual no navegador | `npm run demo` | Sugestões por teclado, consulta, filtros combinados, ordenação, lista e mapa conferidos nos temas claro e escuro, a 1366 px e a 375 px |
 | Acessibilidade | Medição no navegador | Contraste de todos os textos, alvos de toque, nomes acessíveis e refluxo a 200% |
 | OpenStreetMap real | `npm start` | Vila Madalena, 1 km, 6 tipos: **62 comércios**, 61 sem site. Savassi (BH), 1 km, 4 tipos, consulta saindo do navegador: **117 comércios em cerca de 10 s**. Com todos os Overpass fora do ar, a reserva no Nominatim trouxe **82 comércios em 12,7 s** |
+| Geoapify, reserva | `npm start` com chave inválida | A Geoapify recusou, a busca caiu no OpenStreetMap e trouxe **74 comércios** na Savassi, com aviso na tela |
+| Geoapify com chave real | `npm start` | **Pendente:** ainda não rodado com chave real |
 | Com a Places API real | `npm start` | **Pendente:** ainda não rodado com chave real |
 
-Os testes cobrem classificação de sites, link de WhatsApp, distância e grade, validação de entradas, remoção de duplicados e fechados, falha parcial e total, as rotas de sugestão e de local (com o token de sessão e a máscara de campos), a senha da API, o formato de requisição do Vercel e o servidor HTTP. Os testes do OpenStreetMap cobrem as tags de cada tipo, barbearia separada de salão, redes de marca descartadas, telefones em formato livre, servidor reserva, páginas de erro com status 200, novas tentativas e a reserva no Nominatim. As chamadas ao Google, ao Overpass e ao Photon usam um `fetch` simulado, sem rede.
+Os testes cobrem classificação de sites, link de WhatsApp, distância e grade, validação de entradas, remoção de duplicados e fechados, falha parcial e total, as rotas de sugestão e de local (com o token de sessão e a máscara de campos), a senha da API, o formato de requisição do Vercel e o servidor HTTP. Os testes do OpenStreetMap cobrem as tags de cada tipo, barbearia separada de salão, redes de marca descartadas, telefones em formato livre, servidor reserva, páginas de erro com status 200, novas tentativas e a reserva no Nominatim. Os testes da Geoapify cobrem o mapeamento de todos os tipos, a conversão com e sem as tags brutas do OSM, a chamada única, a cota esgotada (429 com pedido de reserva) e a chave fora das respostas. As chamadas ao Google, à Geoapify, ao Overpass e ao Photon usam um `fetch` simulado, sem rede.
 
 ## 12. Segurança, privacidade e termos
 
@@ -371,6 +390,7 @@ Unseen/
 │   ├── server.js           tratador das rotas, servidor local, senha e limites
 │   ├── vercel.js           entrada das funções no Vercel
 │   ├── places.js           Nearby Search, Autocomplete e Place Details
+│   ├── geoapify.js         Places API da Geoapify (modo grátis com chave)
 │   ├── validate.js         validação das entradas
 │   └── mock.js             dados do modo demonstração
 ├── test/                   testes com node:test
@@ -390,6 +410,7 @@ Unseen/
 | 3 | Teste com leitor de tela (NVDA e VoiceOver) | pendente |
 | 4 | Deploy no Vercel (modo demonstração) e senha da API | ✅ |
 | 5 | Modo gratuito com OpenStreetMap e mapa Leaflet | ✅ |
+| 5.1 | Modo Geoapify (grátis, sem cartão), com reserva no OpenStreetMap | ✅ |
 | 6 | Ativar a Places API no Vercel com `APP_PASSWORD` | opcional |
 
 **Limitações atuais**

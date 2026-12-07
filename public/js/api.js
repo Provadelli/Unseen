@@ -9,7 +9,13 @@ async function request(url, options = {}) {
     throw new Error('Sem conexão com o servidor. Confira sua internet e tente de novo.');
   }
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(data.error ?? `Erro ${res.status}.`);
+  if (!res.ok) {
+    const err = new Error(data.error ?? `Erro ${res.status}.`);
+    err.status = res.status;
+    err.fallback = data.fallback;
+    err.code = data.code;
+    throw err;
+  }
   return data;
 }
 

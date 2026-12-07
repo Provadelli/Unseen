@@ -184,6 +184,7 @@ function updateEstimate() {
   if (!state.place) { msg = 'Escolha um local para consultar.'; ok = false; }
   else if (!types.length) { msg = 'Escolha ao menos um tipo de comércio.'; ok = false; }
   else if (types.length > maxTypes) { msg = `Escolha no máximo ${maxTypes} tipos por consulta.`; ok = false; }
+  else if (isGeoapify()) msg = 'Consulta gratuita · Geoapify, dados do OpenStreetMap';
   else if (isOsm()) msg = 'Consulta gratuita · dados abertos do OpenStreetMap';
   else if (requests > max) { msg = `${requests} consultas: acima do limite de ${max}. Reduza os tipos ou a cobertura.`; ok = false; }
   else if (state.config?.mock) msg = `${plural(requests, 'consulta', 'consultas')} · modo demonstração, sem custo`;
@@ -232,12 +233,14 @@ async function runSearch(e) {
   resultsTab.setAttribute('aria-disabled', 'false');
   $('#results-title').textContent = `${state.place.label} · ${fmtDistance(query.radius)}`;
   renderSkeleton();
-  if (isOsm()) $('#result-count').textContent = 'Consultando o OpenStreetMap: pode levar até 1 minuto…';
+  if (isOsm() && !isGeoapify()) $('#result-count').textContent = 'Consultando o OpenStreetMap: pode levar até 1 minuto…';
   selectTab(resultsTab);
 
   try {
     const { signal } = state.searchController;
-    const data = isOsm() ? await searchOsmInBrowser(query, signal) : await searchBusinesses(query, signal);
+    const data = isGeoapify() ? await searchGeoapify(query, signal)
+      : isOsm() ? await searchOsmInBrowser(query, signal)
+      : await searchBusinesses(query, signal);
     state.lastQuery = query;
     state.results = data.results.map((r) => ({ ...r, statusLabel: STATUS[r.status].label }));
     state.selectedId = null;
@@ -277,11 +280,32 @@ async function searchOsmInBrowser(query, signal) {
   return { mock: false, provider: 'osm', query, ...result };
 }
 
+/**
+ * Geoapify pelo servidor (chave secreta). Se a cota grátis do dia acabar ou o serviço falhar,
+ * a mesma busca vai para os servidores públicos do OpenStreetMap, sem custo.
+ */
+async function searchGeoapify(query, signal) {
+  try {
+    return await searchBusinesses(query, signal);
+  } catch (error) {
+    if (error.name === 'AbortError' || error.status === 400) throw error;
+    $('#result-count').textContent = 'Geoapify indisponível. Consultando o OpenStreetMap: pode levar até 1 minuto…';
+    const data = await searchOsmInBrowser(query, signal);
+    const why = { quota: 'Os créditos grátis de hoje da Geoapify acabaram', key: 'A chave da Geoapify foi recusada' }[error.code] ?? 'A Geoapify não respondeu';
+    data.warnings = [`${why}: a busca usou os servidores públicos do OpenStreetMap.`, ...data.warnings];
+    return data;
+  }
+}
+
 function renderAttribution(data) {
   const el = $('#attribution');
   if (data.mock) return el.replaceChildren('Modo demonstração: comércios, endereços e telefones fictícios.');
-  if (data.provider !== 'osm') return el.replaceChildren('Dados de empresas: Google Maps.');
+  if (data.provider === 'google') return el.replaceChildren('Dados de empresas: Google Maps.');
   el.replaceChildren(
+    ...(data.provider === 'geoapify' ? [
+      h('a', { href: 'https://www.geoapify.com/', target: '_blank', rel: 'noopener noreferrer' }, 'Powered by Geoapify'),
+      ' · ',
+    ] : []),
     'Dados © ',
     h('a', { href: 'https://www.openstreetmap.org/copyright', target: '_blank', rel: 'noopener noreferrer' }, 'colaboradores do OpenStreetMap'),
     ' (ODbL). Um comércio pode ter site que ninguém cadastrou no mapa: confira no Google Maps antes de entrar em contato.',
@@ -290,7 +314,7 @@ function renderAttribution(data) {
 
 function renderNotice(data) {
   const notes = [];
-  if (data.provider === 'osm') {
+  if (data.provider === 'osm' || data.provider === 'geoapify') {
     notes.push(...data.warnings);
     if (data.stats.saturatedRequests > 0) notes.push('A área tem muitos comércios e nem todos vieram. Diminua a distância ou os tipos.');
   } else if (data.stats.saturatedRequests > 0) {
@@ -353,7 +377,9 @@ function readUrl() {
 
 // ---------- Início ----------
 
-const isOsm = () => state.config?.provider === 'osm';
+const isGeoapify = () => state.config?.provider === 'geoapify';
+/** OSM e Geoapify: dados abertos do OpenStreetMap, mapa Leaflet, sem avaliações. */
+const isOsm = () => state.config?.provider === 'osm' || isGeoapify();
 
 /** Ajusta a interface ao provedor: o OpenStreetMap não tem avaliações nem precisa de cobertura. */
 function applyProvider() {
@@ -361,7 +387,7 @@ function applyProvider() {
   const badge = $('#mode-badge');
   if (mock) badge.hidden = false;
   else if (isOsm()) {
-    badge.textContent = 'Gratuito · OpenStreetMap';
+    badge.textContent = isGeoapify() ? 'Gratuito · Geoapify' : 'Gratuito · OpenStreetMap';
     badge.hidden = false;
   }
   if (features.density === false) $('#step-cob').closest('.step').hidden = true;

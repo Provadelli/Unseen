@@ -6,6 +6,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { CATEGORIES, CATEGORY_GROUPS } from '../public/core/categories.js';
 import { mockAutocomplete, mockNearbySearch, mockPlaceLocation } from './mock.js';
 import { OsmError, osmAutocomplete, osmSearch } from '../public/core/osm.js';
+import { GeoapifyError, geoapifySearch } from './geoapify.js';
 import { autocomplete, nearbySearch, placeLocation } from './places.js';
 import { searchBusinesses, searchBusinessesOsm } from '../public/core/search.js';
 import { LIMITS, parseLookup, parsePlaceId, parseSearch } from './validate.js';
@@ -139,11 +140,13 @@ function clientIp(req, trustProxy) {
 export function optionsFromEnv(env = process.env, { forceMock = false } = {}) {
   const mock = forceMock || env.MOCK === '1';
   const placesKey = mock ? undefined : env.GOOGLE_PLACES_API_KEY || undefined;
-  // Sem chave do Google, o padrão é o OpenStreetMap: gratuito e sem cadastro.
-  const provider = mock ? 'mock' : placesKey ? 'google' : 'osm';
+  const geoapifyKey = mock ? undefined : env.GEOAPIFY_API_KEY || undefined;
+  // Sem chave do Google: Geoapify (grátis, com cadastro sem cartão) ou OpenStreetMap direto (sem cadastro).
+  const provider = mock ? 'mock' : placesKey ? 'google' : geoapifyKey ? 'geoapify' : 'osm';
   return {
     provider,
     placesKey,
+    geoapifyKey,
     userAgent: env.OSM_USER_AGENT || undefined,
     browserKey: env.GOOGLE_MAPS_BROWSER_KEY || undefined,
     maxRequests: Number(env.MAX_REQUESTS_PER_SEARCH) || 30,
@@ -160,7 +163,9 @@ export function createHandler(options = {}) {
   /** 'google' (Places API), 'osm' (OpenStreetMap, grátis) ou 'mock' (dados fictícios). */
   const provider = options.provider ?? ((options.mock ?? !options.placesKey) ? 'mock' : 'google');
   const mock = provider === 'mock';
-  const osm = provider === 'osm';
+  const geoapify = provider === 'geoapify';
+  // Geoapify e OSM usam os mesmos dados abertos: sem avaliações, uma consulta por busca.
+  const osm = provider === 'osm' || geoapify;
   const maxRequests = options.maxRequests ?? 30;
   const allow = createRateLimiter({ max: options.rateLimit ?? 20, windowMs: 10 * 60 * 1000 });
 
@@ -170,7 +175,9 @@ export function createHandler(options = {}) {
   const osmOpts = { ...(fetchImpl && { fetchImpl }), ...(userAgent && { userAgent }), ...(options.osmRetryDelays && { retryDelays: options.osmRetryDelays }) };
 
   const fetchPlaces = mock ? mockNearbySearch : ({ center, type }) => nearbySearch({ apiKey, center, type, fetchImpl });
-  const runSearch = osm
+  const runSearch = geoapify
+    ? (query) => searchBusinessesOsm(query, (q) => geoapifySearch(q, { apiKey: options.geoapifyKey, ...(fetchImpl && { fetchImpl }) }))
+    : osm
     ? (query) => searchBusinessesOsm(query, (q) => osmSearch(q, osmOpts))
     : (query) => searchBusinesses(query, fetchPlaces);
   const suggest = mock ? mockAutocomplete
@@ -236,6 +243,8 @@ export function createHandler(options = {}) {
     } catch (error) {
       // Erros da Places API viram 502 (falha do serviço de origem); erros de corpo mantêm 400/413.
       if (error.name === 'PlacesError') return sendJson(res, 502, { error: error.message });
+      // fallback: o navegador tenta os servidores públicos do OSM quando a Geoapify falha.
+      if (error instanceof GeoapifyError) return sendJson(res, error.status, { error: error.message, code: error.code, fallback: 'osm' });
       if (error instanceof OsmError) return sendJson(res, [404, 429, 504].includes(error.status) ? error.status : 502, { error: error.message });
       if (error.status) return sendJson(res, error.status, { error: error.message });
       console.error(error);
@@ -255,7 +264,7 @@ if (isMain) {
   const port = Number(process.env.PORT) || 3000;
   const app = createApp(options);
   app.listen(port, () => {
-    const mode = { google: 'Places API (Google)', osm: 'OpenStreetMap (gratuito)', mock: 'demonstração (dados fictícios)' }[options.provider];
+    const mode = { google: 'Places API (Google)', geoapify: 'Geoapify (gratuito)', osm: 'OpenStreetMap (gratuito)', mock: 'demonstração (dados fictícios)' }[options.provider];
     console.log(`Unseen em http://localhost:${port} | modo: ${mode}`);
   });
 }
