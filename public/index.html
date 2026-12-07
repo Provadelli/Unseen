@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Radar Sem Site · comércios próximos sem site institucional</title>
+  <meta name="description" content="Encontre comércios próximos que ainda não têm site institucional, a partir dos dados do Google Maps." />
+  <link rel="icon" href="/logo.svg" type="image/svg+xml" />
+  <link rel="stylesheet" href="/styles.css" />
+  <script type="module" src="/app.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="/">
+      <img src="/logo.svg" alt="" width="36" height="36" />
+      <span><strong>Radar</strong> Sem Site</span>
+    </a>
+    <span id="mode-badge" class="mode-badge" hidden></span>
+  </header>
+
+  <main class="layout">
+    <aside class="panel" aria-label="Busca e resultados">
+      <form id="search-form" class="search" novalidate>
+        <fieldset>
+          <legend>Centro da busca</legend>
+          <button type="button" id="locate-btn" class="btn btn-ghost">Usar minha localização</button>
+          <div class="coords">
+            <label>Latitude <input id="lat" type="number" step="any" required /></label>
+            <label>Longitude <input id="lng" type="number" step="any" required /></label>
+          </div>
+          <p class="hint" id="center-hint">ou clique no mapa para mover o centro.</p>
+        </fieldset>
+
+        <fieldset>
+          <legend>Raio: <output id="radius-out">1 km</output></legend>
+          <input id="radius" type="range" min="200" max="5000" step="100" value="1000" aria-label="Raio em metros" />
+        </fieldset>
+
+        <fieldset>
+          <legend>Categorias</legend>
+          <div class="cat-actions">
+            <button type="button" class="link-btn" data-cats="popular">Mais comuns</button>
+            <button type="button" class="link-btn" data-cats="none">Limpar</button>
+          </div>
+          <div id="categories" class="categories"></div>
+        </fieldset>
+
+        <fieldset>
+          <legend>Cobertura</legend>
+          <select id="density" aria-describedby="density-hint">
+            <option value="1">Normal: 1 ponto de busca</option>
+            <option value="2">Ampla: 4 pontos de busca</option>
+            <option value="3">Máxima: 9 pontos de busca</option>
+          </select>
+          <p class="hint" id="density-hint">Cada consulta traz até 20 comércios por categoria. Em áreas densas, aumente a cobertura.</p>
+        </fieldset>
+
+        <p id="estimate" class="estimate" aria-live="polite"></p>
+        <button type="submit" id="search-btn" class="btn btn-primary">Buscar comércios</button>
+      </form>
+
+      <section id="results" class="results" aria-live="polite" hidden>
+        <div class="counters" role="group" aria-label="Filtrar por presença na web">
+          <button type="button" class="counter s-sem_site" data-status="sem_site" aria-pressed="true">
+            <span class="count" data-count="sem_site">0</span><span>sem site</span>
+          </button>
+          <button type="button" class="counter s-presenca_fraca" data-status="presenca_fraca" aria-pressed="true">
+            <span class="count" data-count="presenca_fraca">0</span><span>só rede social</span>
+          </button>
+          <button type="button" class="counter s-com_site" data-status="com_site" aria-pressed="false">
+            <span class="count" data-count="com_site">0</span><span>com site</span>
+          </button>
+        </div>
+        <label class="toggle"><input type="checkbox" id="hide-contacted" /> Ocultar já contatados</label>
+        <p id="notice" class="notice" hidden></p>
+        <ol id="list" class="list"></ol>
+        <p id="attribution" class="attribution"></p>
+      </section>
+
+      <p id="error" class="error" role="alert" hidden></p>
+    </aside>
+
+    <section class="map-area" aria-label="Mapa">
+      <div id="map" class="map"></div>
+      <div id="map-fallback" class="map-fallback" hidden></div>
+    </section>
+  </main>
+</body>
+</html>

@@ -1,0 +1,160 @@
+import http from 'node:http';
+import { readFile } from 'node:fs/promises';
+import path from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { CATEGORIES } from './categories.js';
+import { mockNearbySearch } from './mock.js';
+import { nearbySearch } from './places.js';
+import { searchBusinesses } from './search.js';
+import { LIMITS, parseSearch } from './validate.js';
+
+const PUBLIC_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'public');
+
+const MIME = {
+  '.html': 'text/html; charset=utf-8',
+  '.js': 'text/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.svg': 'image/svg+xml',
+  '.png': 'image/png',
+  '.ico': 'image/x-icon',
+  '.json': 'application/json; charset=utf-8',
+};
+
+// Política de conteúdo compatível com a Maps JavaScript API (modelo "allowlist" da documentação do Google).
+const CSP = [
+  "default-src 'self'",
+  "script-src 'self' https://*.googleapis.com https://*.gstatic.com *.google.com https://*.ggpht.com *.googleusercontent.com blob:",
+  "img-src 'self' https://*.googleapis.com https://*.gstatic.com *.google.com *.googleusercontent.com data:",
+  "frame-src *.google.com",
+  "connect-src 'self' https://*.googleapis.com *.google.com https://*.gstatic.com data: blob:",
+  "font-src 'self' https://fonts.gstatic.com",
+  "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+  "worker-src blob:",
+  "base-uri 'self'",
+  "form-action 'self'",
+  "frame-ancestors 'none'",
+].join('; ');
+
+const SECURITY_HEADERS = {
+  'Content-Security-Policy': CSP,
+  'X-Content-Type-Options': 'nosniff',
+  'Referrer-Policy': 'strict-origin-when-cross-origin',
+  'Permissions-Policy': 'geolocation=(self), camera=(), microphone=()',
+};
+
+function send(res, status, body, headers = {}) {
+  res.writeHead(status, { ...SECURITY_HEADERS, ...headers });
+  res.end(body);
+}
+
+function sendJson(res, status, data) {
+  send(res, status, JSON.stringify(data), { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+}
+
+async function readJsonBody(req, maxBytes = 10_000) {
+  let size = 0;
+  const chunks = [];
+  for await (const chunk of req) {
+    size += chunk.length;
+    if (size > maxBytes) throw Object.assign(new Error('Corpo grande demais.'), { status: 413 });
+    chunks.push(chunk);
+  }
+  try {
+    return JSON.parse(Buffer.concat(chunks).toString('utf8'));
+  } catch {
+    throw Object.assign(new Error('JSON inválido.'), { status: 400 });
+  }
+}
+
+/** Limite simples por IP, em memória: protege a cota se o servidor ficar exposto. */
+function createRateLimiter({ max, windowMs }) {
+  const hits = new Map();
+  return (key) => {
+    const now = Date.now();
+    const recent = (hits.get(key) ?? []).filter((t) => now - t < windowMs);
+    if (recent.length >= max) {
+      hits.set(key, recent);
+      return false;
+    }
+    recent.push(now);
+    hits.set(key, recent);
+    return true;
+  };
+}
+
+async function serveStatic(req, res) {
+  const url = new URL(req.url, 'http://localhost');
+  let rel = decodeURIComponent(url.pathname);
+  if (rel.endsWith('/')) rel += 'index.html';
+  const filePath = path.resolve(PUBLIC_DIR, `.${rel}`);
+  if (!filePath.startsWith(PUBLIC_DIR + path.sep)) return send(res, 403, 'Proibido');
+  try {
+    const data = await readFile(filePath);
+    const type = MIME[path.extname(filePath)] ?? 'application/octet-stream';
+    send(res, 200, data, { 'Content-Type': type, 'Cache-Control': 'no-cache' });
+  } catch {
+    send(res, 404, 'Não encontrado', { 'Content-Type': 'text/plain; charset=utf-8' });
+  }
+}
+
+/**
+ * @param {{ placesKey?: string, browserKey?: string, mock?: boolean, maxRequests?: number, rateLimit?: number, fetchImpl?: typeof fetch }} options
+ */
+export function createApp(options = {}) {
+  const mock = options.mock ?? !options.placesKey;
+  const maxRequests = options.maxRequests ?? 30;
+  const allow = createRateLimiter({ max: options.rateLimit ?? 20, windowMs: 10 * 60 * 1000 });
+
+  const fetchPlaces = mock
+    ? mockNearbySearch
+    : ({ center, type }) => nearbySearch({ apiKey: options.placesKey, center, type, fetchImpl: options.fetchImpl });
+
+  return http.createServer(async (req, res) => {
+    const { pathname } = new URL(req.url, 'http://localhost');
+    try {
+      if (pathname === '/api/config' && req.method === 'GET') {
+        return sendJson(res, 200, {
+          mock,
+          mapsKey: options.browserKey || null,
+          categories: CATEGORIES.map(({ type, label }) => ({ type, label })),
+          limits: { ...LIMITS, maxRequests },
+        });
+      }
+      if (pathname === '/api/search') {
+        if (req.method !== 'POST') return sendJson(res, 405, { error: 'Use POST.' });
+        if (!allow(req.socket.remoteAddress ?? 'local')) {
+          return sendJson(res, 429, { error: 'Muitas buscas em pouco tempo. Espere alguns minutos.' });
+        }
+        const parsed = parseSearch(await readJsonBody(req), { maxRequests });
+        if (!parsed.ok) return sendJson(res, 400, { error: parsed.error });
+        const result = await searchBusinesses(parsed.value, fetchPlaces);
+        return sendJson(res, 200, { mock, query: parsed.value, ...result });
+      }
+      if (pathname.startsWith('/api/')) return sendJson(res, 404, { error: 'Rota não encontrada.' });
+      if (req.method !== 'GET' && req.method !== 'HEAD') return send(res, 405, 'Método não permitido');
+      return serveStatic(req, res);
+    } catch (error) {
+      // Erros da Places API viram 502 (falha do serviço de origem); erros de corpo mantêm 400/413.
+      if (error.name === 'PlacesError') return sendJson(res, 502, { error: error.message });
+      if (error.status) return sendJson(res, error.status, { error: error.message });
+      console.error(error);
+      return sendJson(res, 500, { error: 'Erro inesperado no servidor.' });
+    }
+  });
+}
+
+const isMain = process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href;
+if (isMain) {
+  const forceMock = process.argv.includes('--mock') || process.env.MOCK === '1';
+  const placesKey = forceMock ? undefined : process.env.GOOGLE_PLACES_API_KEY;
+  const port = Number(process.env.PORT) || 3000;
+  const app = createApp({
+    placesKey,
+    browserKey: process.env.GOOGLE_MAPS_BROWSER_KEY,
+    maxRequests: Number(process.env.MAX_REQUESTS_PER_SEARCH) || 30,
+  });
+  app.listen(port, () => {
+    const mode = placesKey ? 'Places API real' : 'demonstração (dados fictícios)';
+    console.log(`Radar Sem Site em http://localhost:${port} | modo: ${mode}`);
+  });
+}

@@ -1,0 +1,17 @@
+{
+  "name": "radar-sem-site",
+  "version": "0.1.0",
+  "description": "Encontra comércios próximos que ainda não têm site institucional, usando a Google Places API (New).",
+  "type": "module",
+  "private": true,
+  "engines": {
+    "node": ">=22.9"
+  },
+  "scripts": {
+    "dev": "node --env-file-if-exists=.env --watch src/server.js",
+    "start": "node --env-file-if-exists=.env src/server.js",
+    "demo": "node --env-file-if-exists=.env src/server.js --mock",
+    "test": "node --test"
+  },
+  "license": "MIT"
+}
