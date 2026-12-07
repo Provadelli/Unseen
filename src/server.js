@@ -155,6 +155,6 @@ if (isMain) {
   });
   app.listen(port, () => {
     const mode = placesKey ? 'Places API real' : 'demonstração (dados fictícios)';
-    console.log(`Radar Sem Site em http://localhost:${port} | modo: ${mode}`);
+    console.log(`Unseen em http://localhost:${port} | modo: ${mode}`);
   });
 }

@@ -1,5 +1,5 @@
 {
-  "name": "radar-sem-site",
+  "name": "unseen",
   "version": "0.1.0",
   "description": "Encontra comércios próximos que ainda não têm site institucional, usando a Google Places API (New).",
   "type": "module",

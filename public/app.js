@@ -1,4 +1,4 @@
-// Radar Sem Site: interface. Sem dependências; o mapa é a Maps JavaScript API.
+// Unseen: interface. Sem dependências; o mapa é a Maps JavaScript API.
 
 const DEFAULT_CENTER = { lat: -23.5503, lng: -46.6339 }; // Praça da Sé, São Paulo
 const POPULAR = ['restaurant', 'bakery', 'beauty_salon', 'barber_shop', 'car_repair', 'pet_store'];
@@ -7,7 +7,7 @@ const STATUS = {
   presenca_fraca: { label: 'Só rede social', color: '#D98E04' },
   com_site: { label: 'Com site', color: '#8A94A6' },
 };
-const CONTACTED_KEY = 'radar-sem-site:contatados';
+const CONTACTED_KEY = 'unseen:contatados';
 
 const $ = (sel) => document.querySelector(sel);
 const state = {
@@ -238,10 +238,10 @@ function select(id, { fromList = false } = {}) {
 
 function loadGoogleMaps(key) {
   return new Promise((resolve, reject) => {
-    window.__radarMapsReady = resolve;
+    window.__unseenMapsReady = resolve;
     window.gm_authFailure = () => showMapMessage('A chave do mapa foi recusada pelo Google. Confira a GOOGLE_MAPS_BROWSER_KEY e as restrições de site dela.');
     const s = document.createElement('script');
-    s.src = `https://maps.googleapis.com/maps/api/js?key=${encodeURIComponent(key)}&v=weekly&loading=async&language=pt-BR&region=BR&callback=__radarMapsReady`;
+    s.src = `https://maps.googleapis.com/maps/api/js?key=${encodeURIComponent(key)}&v=weekly&loading=async&language=pt-BR&region=BR&callback=__unseenMapsReady`;
     s.async = true;
     s.onerror = () => reject(new Error('Não foi possível carregar o Google Maps.'));
     document.head.append(s);

@@ -1,12 +1,12 @@
 <div align="center">
 
-<img src="docs/marca/logo.svg" alt="Logo do Radar Sem Site: um radar com um ponto laranja marcando um comércio" width="120" />
+<img src="docs/marca/logo.svg" alt="Logo do Unseen: um radar com um ponto laranja marcando um comércio" width="120" />
 
-# Radar Sem Site
+# Unseen
 
-### Encontre os comércios do bairro que ainda não estão na internet.
+### O que ainda não foi visto.
 
-Ferramenta de prospecção para **quem cria sites**: você escolhe um ponto e um raio, e ela lista os comércios próximos que **não têm site institucional** ou que só têm Instagram, WhatsApp ou Linktree, com telefone, WhatsApp e link para a ficha no Google Maps.
+Os comércios do bairro que ainda não estão na internet. Ferramenta de prospecção para **quem cria sites**: você escolhe um ponto e um raio, e ela lista os comércios próximos que **não têm site institucional** ou que só têm Instagram, WhatsApp ou Linktree, com telefone, WhatsApp e link para a ficha no Google Maps.
 
 ![Status](https://img.shields.io/badge/status-prot%C3%B3tipo-F2A541?style=flat-square)
 ![Node.js](https://img.shields.io/badge/Node.js-22.9%2B-5FA04E?style=flat-square&logo=nodedotjs&logoColor=white)
@@ -19,7 +19,7 @@ Ferramenta de prospecção para **quem cria sites**: você escolhe um ponto e um
 
 <br/>
 
-<img src="docs/imagens/tela-demo.png" alt="Tela do Radar Sem Site em modo demonstração: formulário de busca à esquerda e radar com comércios fictícios coloridos por presença na web à direita" width="860" />
+<img src="docs/imagens/tela-demo.png" alt="Tela do Unseen em modo demonstração: formulário de busca à esquerda e radar com comércios fictícios coloridos por presença na web à direita" width="860" />
 
 <sub>Modo demonstração, com comércios fictícios. Com as chaves configuradas, o radar dá lugar ao Google Maps.</sub>
 
@@ -52,7 +52,7 @@ Ferramenta de prospecção para **quem cria sites**: você escolhe um ponto e um
 
 ## 1. Visão geral
 
-Muitos comércios de bairro têm ficha no Google Maps mas não têm site próprio: o campo "site" está vazio ou aponta para um perfil de rede social. O Radar Sem Site usa a **Google Places API (New)** para listar esses comércios em volta de um ponto, para quem vende criação de sites saber onde bater.
+Muitos comércios de bairro têm ficha no Google Maps mas não têm site próprio: o campo "site" está vazio ou aponta para um perfil de rede social. O Unseen usa a **Google Places API (New)** para listar esses comércios em volta de um ponto, para quem vende criação de sites saber onde bater.
 
 | Módulo | Objetivo |
 |---|---|
@@ -62,7 +62,7 @@ Muitos comércios de bairro têm ficha no Google Maps mas não têm site própri
 | **Acompanhamento** | Marca quem já foi contatado, guardando só o ID do lugar no navegador |
 | **Modo demonstração** | Roda sem chave e sem custo, com dados fictícios e determinísticos |
 
-> O Radar mostra o que está **cadastrado no Google Maps**. Uma ficha sem site não prova que a empresa não tem site: confira antes de abordar.
+> O Unseen mostra o que está **cadastrado no Google Maps**. Uma ficha sem site não prova que a empresa não tem site: confira antes de abordar.
 
 ## 2. Funcionalidades
 
@@ -165,8 +165,8 @@ A resposta traz `results` (nome, endereço, distância, classificação, telefon
 ### Modo demonstração (sem chave)
 
 ```bash
-git clone https://github.com/GH_USER/radar-sem-site.git
-cd radar-sem-site
+git clone https://github.com/Provadelli/Unseen.git
+cd Unseen
 npm run demo                   # http://localhost:3000
 ```
 
@@ -239,7 +239,7 @@ Os testes cobrem classificação de sites, link de WhatsApp, cálculo de distân
 ## 12. Estrutura do repositório
 
 ```text
-radar-sem-site/
+Unseen/
 ├── public/                 interface: index.html, app.js, styles.css, logo.svg
 ├── src/
 │   ├── server.js           servidor HTTP, rotas, cabeçalhos e limite por IP
@@ -283,9 +283,9 @@ radar-sem-site/
 <table>
 <tr>
 <td align="center" width="160">
-<a href="https://github.com/GH_USER"><img src="https://github.com/GH_USER.png" width="96" alt="Foto de perfil de GH_USER no GitHub" /></a><br/>
-<b>GH_USER</b><br/>
-<sub><a href="https://github.com/GH_USER">@GH_USER</a></sub>
+<a href="https://github.com/Provadelli"><img src="https://github.com/Provadelli.png" width="96" alt="Foto de perfil de Provadelli no GitHub" /></a><br/>
+<b>Provadelli</b><br/>
+<sub><a href="https://github.com/Provadelli">@Provadelli</a></sub>
 </td>
 <td>
 
