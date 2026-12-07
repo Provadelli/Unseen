@@ -525,7 +525,7 @@ img, svg { display: block; }
   .card.selected { outline: 3px solid Highlight; }
 }
 
-/* ---------- 11. Marcadores do Google Maps ---------- */
+/* ---------- 11. Marcadores (Google Maps e Leaflet) ---------- */
 .pin {
   width: 16px; height: 16px; border-radius: 50%;
   border: 2px solid #ffffff; box-shadow: 0 1px 4px rgb(0 0 0 / 0.35);
@@ -535,3 +535,21 @@ img, svg { display: block; }
 .pin-presenca_fraca { background: #ffffff; border: 4px solid #6d28d9; }
 .pin-com_site { background: #8e8e93; width: 12px; height: 12px; }
 .pin.selected { transform: scale(1.5); box-shadow: 0 0 0 4px rgb(109 40 217 / 0.3), 0 1px 4px rgb(0 0 0 / 0.35); }
+
+/* ---------- 12. Mapa gratuito (Leaflet + OpenStreetMap) ---------- */
+.map { isolation: isolate; }
+.leaflet-container { font: inherit; background: var(--bg-subtle); }
+.leaflet-marker-icon.pin-wrap { display: grid; place-items: center; background: none; border: 0; }
+.leaflet-marker-icon.pin-wrap:focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; border-radius: 50%; }
+.leaflet-control-attribution { font-size: 11px; }
+.leaflet-control-attribution a { color: #4c1d95; }
+@media (prefers-color-scheme: dark) {
+  /* Os blocos do OSM só existem em versão clara: invertidos, acompanham o tema escuro. */
+  .leaflet-tile-pane { filter: invert(1) hue-rotate(180deg) brightness(0.9) contrast(0.9); }
+  .leaflet-control-attribution { background: rgb(0 0 0 / 0.75) !important; color: #f5f5f7; }
+  .leaflet-control-attribution a { color: #c4b5fd; }
+  .leaflet-bar a { background: #1c1c1e; color: #f5f5f7; border-color: #3a3a3c; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .leaflet-zoom-anim .leaflet-zoom-animated { transition: none !important; }
+}

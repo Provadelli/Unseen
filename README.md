@@ -11,25 +11,26 @@ Ferramenta de consulta para **quem cria sites**: você escolhe um bairro, cidade
 [![Produção](https://img.shields.io/badge/no%20ar-unseen--beta.vercel.app-0A0A0A?style=flat-square&logo=vercel&logoColor=white)](https://unseen-beta.vercel.app)
 ![Status](https://img.shields.io/badge/status-prot%C3%B3tipo-6D28D9?style=flat-square)
 ![Node.js](https://img.shields.io/badge/Node.js-22.9%2B-0A0A0A?style=flat-square&logo=nodedotjs&logoColor=white)
-![Places API](https://img.shields.io/badge/Google-Places%20API%20%28New%29-0A0A0A?style=flat-square&logo=googlemaps&logoColor=white)
+![OpenStreetMap](https://img.shields.io/badge/padr%C3%A3o-OpenStreetMap%20%28gr%C3%A1tis%29-0A0A0A?style=flat-square&logo=openstreetmap&logoColor=white)
+![Places API](https://img.shields.io/badge/opcional-Google%20Places%20API-0A0A0A?style=flat-square&logo=googlemaps&logoColor=white)
 ![Dependências](https://img.shields.io/badge/depend%C3%AAncias-0-0A0A0A?style=flat-square)
 ![Acessibilidade](https://img.shields.io/badge/WCAG-2.2%20AA-6D28D9?style=flat-square)
-![Testes](https://img.shields.io/badge/testes-38%20passando-16A34A?style=flat-square)
+![Testes](https://img.shields.io/badge/testes-52%20passando-16A34A?style=flat-square)
 ![Licença](https://img.shields.io/badge/licen%C3%A7a-MIT-555555?style=flat-square)
 
-[Abrir o Unseen](https://unseen-beta.vercel.app) · [Como executar](#10-como-executar) · [Design](#5-design-system) · [Acessibilidade](#6-acessibilidade) · [Custos](#9-custos-e-limites-da-api) · [Termos e LGPD](#12-segurança-privacidade-e-termos)
+[Abrir o Unseen](https://unseen-beta.vercel.app) · [Como executar](#10-como-executar) · [Design](#5-design-system) · [Acessibilidade](#6-acessibilidade) · [Custos](#9-custos-e-limites) · [Termos e LGPD](#12-segurança-privacidade-e-termos)
 
 <br/>
 
 <img src="docs/imagens/resultados-claro.png" alt="Tela de resultados do Unseen no tema claro: à esquerda, contadores de comércios sem site, só com rede social e com site, filtros em chips e a lista; à direita, um radar com os comércios em roxo" width="860" />
 
-<sub>Modo demonstração, com comércios fictícios. Com as chaves configuradas, o radar dá lugar ao Google Maps. A versão no ar roda em modo demonstração.</sub>
+<sub>Imagem do modo demonstração, com comércios fictícios. A versão no ar usa o modo gratuito, com dados do OpenStreetMap e mapa Leaflet.</sub>
 
 </div>
 
 ---
 
-> **Este repositório não contém chaves nem dados reais.** As chaves ficam no `.env`, que o git ignora. Sem chave, o app roda em modo demonstração, com comércios, endereços e telefones fictícios (DDD `00`, sites em `example.com`).
+> **Este repositório não contém chaves nem dados reais.** Sem nenhuma chave, o app usa o **OpenStreetMap**, gratuito e sem cadastro. As chaves opcionais do Google ficam no `.env`, que o git ignora. O modo demonstração (`npm run demo`) usa comércios, endereços e telefones fictícios (DDD `00`, sites em `example.com`).
 
 ## Sumário
 
@@ -41,7 +42,7 @@ Ferramenta de consulta para **quem cria sites**: você escolhe um bairro, cidade
 6. [Acessibilidade](#6-acessibilidade)
 7. [Arquitetura](#7-arquitetura)
 8. [API do servidor](#8-api-do-servidor)
-9. [Custos e limites da API](#9-custos-e-limites-da-api)
+9. [Custos e limites](#9-custos-e-limites)
 10. [Como executar](#10-como-executar)
 11. [Testes e qualidade](#11-testes-e-qualidade)
 12. [Segurança, privacidade e termos](#12-segurança-privacidade-e-termos)
@@ -55,7 +56,17 @@ Ferramenta de consulta para **quem cria sites**: você escolhe um bairro, cidade
 
 ## 1. Visão geral
 
-Muitos comércios de bairro têm ficha no Google Maps mas não têm site próprio: o campo "site" está vazio ou aponta para um perfil de rede social. O Unseen usa a **Google Places API (New)** para encontrar esses comércios em volta de um local e mostrá-los num mapa e numa lista filtrável.
+Muitos comércios de bairro aparecem nos mapas mas não têm site próprio: o campo "site" está vazio ou aponta para um perfil de rede social. O Unseen encontra esses comércios em volta de um local e mostra todos num mapa e numa lista filtrável.
+
+**Fontes de dados.** O servidor escolhe sozinho, pelas variáveis de ambiente:
+
+| Modo | Quando | Comércios | Mapa | Custo |
+|---|---|---|---|---|
+| **Gratuito** (padrão) | Sem `GOOGLE_PLACES_API_KEY` | OpenStreetMap, pela Overpass API; endereços pelo Photon | Leaflet com blocos do OpenStreetMap | **R$ 0**, sem chave e sem cadastro |
+| **Google** | Com `GOOGLE_PLACES_API_KEY` | Google Places API (New) | Google Maps | Pago acima da cota gratuita; exige faturamento no Google Cloud |
+| **Demonstração** | `npm run demo` ou `MOCK=1` | Fictícios | Radar sem mapa de fundo | R$ 0, sem internet |
+
+No modo gratuito não há nota nem número de avaliações. Por isso esses filtros e a ordenação por avaliações somem da tela. A etapa de cobertura também some, porque uma única consulta cobre a área toda.
 
 O Unseen é **só um consultor**: ele consulta e mostra. Não guarda comércios, não envia mensagens e não funciona como CRM.
 
@@ -65,9 +76,10 @@ O Unseen é **só um consultor**: ele consulta e mostra. Não guarda comércios,
 | **Consulta** | Nearby Search por tipo de comércio, em um ou mais pontos dentro da distância escolhida |
 | **Classificação** | Separa cada comércio em *sem site*, *só rede social* ou *com site* |
 | **Resultados** | Contadores, filtros de múltipla escolha, ordenação, lista e mapa |
-| **Modo demonstração** | Roda sem chave e sem custo, com locais reais de exemplo e comércios fictícios |
+| **Modo gratuito** | Dados abertos do OpenStreetMap, sem chave e sem custo |
+| **Modo demonstração** | Roda sem internet, com locais reais de exemplo e comércios fictícios |
 
-> O Unseen mostra o que está **cadastrado no Google Maps**. Uma ficha sem site não prova que a empresa não tem site: confira antes de abordar.
+> O Unseen mostra o que está **cadastrado no mapa**. Uma ficha sem site não prova que a empresa não tem site: confira antes de abordar. No OpenStreetMap isso pesa mais, porque o cadastro é feito por voluntários e muitos sites nunca foram adicionados. O botão **Google Maps** de cada comércio abre a busca pelo nome, para conferir.
 
 ## 2. Como usar
 
@@ -86,22 +98,23 @@ A tela tem duas abas: **Consulta**, com as quatro etapas, e **Resultados**, que 
 ## 3. Funcionalidades
 
 **Consulta**
-- [x] Busca de local com sugestões (Places Autocomplete), navegável por teclado
+- [x] Busca de local com sugestões (Photon no modo gratuito, Places Autocomplete no modo Google), navegável por teclado
 - [x] "Usar minha localização" pelo navegador
 - [x] Distância em controle segmentado: 500 m, 1 km, 2 km ou 5 km
 - [x] 22 tipos de comércio em 6 grupos, com "Todos/Nenhum" por grupo e seleção múltipla
-- [x] Cobertura rápida, ampla ou máxima (1, 4 ou 9 pontos de busca) para passar do teto de 20 resultados
-- [x] Número de consultas pagas mostrado antes de consultar, com bloqueio acima do limite
+- [x] Modo Google: cobertura rápida, ampla ou máxima (1, 4 ou 9 pontos de busca) para passar do teto de 20 resultados
+- [x] Modo Google: número de consultas pagas mostrado antes de consultar, com bloqueio acima do limite
 - [x] Link compartilhável: a consulta fica na URL (`?local=…&lat=…&lng=…&raio=…&cat=…&cob=…`)
 
 **Resultados**
 - [x] Contadores de sem site, só rede social e com site
 - [x] Filtros de múltipla escolha, combináveis:
   - **Presença na web:** sem site, só rede social, com site
-  - **Contato e reputação:** com telefone, com WhatsApp, nota 4 ou mais, 50+ avaliações
+  - **Contato e reputação:** com telefone, com WhatsApp; no modo Google, também nota 4 ou mais e 50+ avaliações
   - **Tipo:** os tipos encontrados, com a contagem de cada um
 - [x] Ordenação por prioridade (sem site primeiro), proximidade ou número de avaliações
-- [x] Ações por comércio: ligar, WhatsApp (celulares brasileiros), ficha no Google Maps e copiar os dados
+- [x] Ações por comércio: ligar, WhatsApp (celulares brasileiros), Google Maps (a ficha, ou a busca pelo nome no modo gratuito) e copiar os dados
+- [x] Redes de franquia (tag `brand` no OSM) ficam de fora: o site é da marca, não da loja
 - [x] Lista e mapa sincronizados: clicar num comércio destaca o outro lado
 - [x] Aviso quando alguma consulta chegou ao teto de 20 resultados
 
@@ -109,7 +122,7 @@ A tela tem duas abas: **Consulta**, com as quatro etapas, e **Resultados**, que 
 
 ```mermaid
 flowchart LR
-  A[websiteUri<br/>da ficha] --> B{Campo vazio<br/>ou inválido?}
+  A[Site da ficha<br/>websiteUri ou website] --> B{Campo vazio<br/>ou inválido?}
   B -->|sim| S[Sem site]
   B -->|não| C{Domínio de rede social,<br/>WhatsApp ou agregador?}
   C -->|sim| F[Só rede social]
@@ -117,6 +130,8 @@ flowchart LR
 ```
 
 Contam como **só rede social**: `instagram.com`, `facebook.com`, `fb.com`, `fb.me`, `tiktok.com`, `linktr.ee`, `linkin.bio`, `beacons.ai`, `bio.link`, `wa.me`, `whatsapp.com`, `ifood.com.br` e `business.site` (os sites gratuitos do Google, desativados em 2024). A lista fica em [`src/classify.js`](src/classify.js).
+
+No OpenStreetMap, o site vem das tags `website`, `contact:website` ou `url`. Sem elas, as tags `contact:instagram`, `instagram`, `contact:facebook`, `facebook` e `contact:tiktok` viram um link de rede social e contam como **só rede social**. As tags de cada tipo de comércio estão em [`src/osm.js`](src/osm.js).
 
 ## 5. Design system
 
@@ -170,23 +185,26 @@ flowchart LR
   U[Navegador<br/>public/] -->|GET /api/autocomplete| S[Servidor Node<br/>src/server.js]
   U -->|"GET /api/place/:id"| S
   U -->|POST /api/search| S
-  S -->|chave secreta| P[Places API New]
-  S -.->|sem chave| D[Modo demonstração<br/>src/mock.js]
-  U -->|chave pública| M[Maps JavaScript API]
+  S -->|sem chave| O[Overpass API<br/>e Photon]
+  S -.->|com chave| P[Places API New]
+  S -.->|npm run demo| D[Modo demonstração<br/>src/mock.js]
+  U -->|modo gratuito| L[Leaflet e blocos<br/>do OpenStreetMap]
+  U -.->|modo Google| M[Maps JavaScript API]
 ```
 
 - **Servidor:** o mesmo tratador ([`createHandler`](src/server.js)) roda como servidor Node local e como **Vercel Functions** em [`api/`](api/). Guarda a chave da Places API, valida as entradas, monta a grade de pontos, faz até 4 consultas em paralelo e devolve os comércios já classificados. A chave nunca chega ao navegador.
 - **Navegador:** HTML, CSS e módulos JavaScript, sem framework e sem etapa de build. Cada módulo tem uma responsabilidade: [`api.js`](public/js/api.js), [`combobox.js`](public/js/combobox.js), [`results.js`](public/js/results.js), [`map.js`](public/js/map.js) e [`main.js`](public/js/main.js).
 - **Desempenho:** sugestões com espera de 220 ms e cancelamento das consultas antigas (`AbortController`); lista montada de uma vez (`DocumentFragment`); cartões fora da tela não são desenhados (`content-visibility`); marcadores do mapa reaproveitados entre filtros; Google Maps carregado só quando há chave.
-- **Modo demonstração:** sem `GOOGLE_PLACES_API_KEY`, o servidor usa 20 bairros de exemplo e um gerador de comércios fictícios. Sem chave de mapa, a tela mostra um radar sem mapa de fundo.
+- **Modo gratuito:** uma única consulta ao Overpass traz todos os tipos escolhidos dentro do raio, só comércios com nome. Os servidores públicos lotam com frequência; o servidor tenta três instâncias e repete com espera crescente, por até 55 segundos. O Leaflet 1.9.4 vem do unpkg travado por hash (SRI).
+- **Modo demonstração:** com `npm run demo`, o servidor usa 20 bairros de exemplo e um gerador de comércios fictícios, e a tela mostra um radar sem mapa de fundo.
 
 ## 8. API do servidor
 
 | Rota | Descrição |
 |---|---|
-| `GET /api/config` | Modo, chave pública do mapa, categorias, grupos e limites |
-| `GET /api/autocomplete?q=…&session=…` | Sugestões de locais (Places Autocomplete) |
-| `GET /api/place/:id?session=…` | Coordenadas e endereço do local escolhido (Place Details, só `id`, `location` e `formattedAddress`) |
+| `GET /api/config` | Modo (`provider`: `osm`, `google` ou `mock`), recursos disponíveis, chave pública do mapa, categorias, grupos e limites |
+| `GET /api/autocomplete?q=…&session=…` | Sugestões de locais (Photon ou Places Autocomplete); no modo gratuito já vêm com `lat` e `lng` |
+| `GET /api/place/:id?session=…` | Modo Google: coordenadas e endereço do local escolhido (Place Details, só `id`, `location` e `formattedAddress`) |
 | `POST /api/search` | Faz a consulta e devolve os comércios classificados |
 
 Corpo de `POST /api/search`:
@@ -197,8 +215,15 @@ Corpo de `POST /api/search`:
 
 A resposta traz `results` (nome, endereço, distância, classificação, telefone, WhatsApp, link do Maps, nota) e `stats` (consultas feitas, que falharam, que bateram no teto, e contagem por classificação).
 
-## 9. Custos e limites da API
+## 9. Custos e limites
 
+**Modo gratuito (OpenStreetMap)**
+- **Sem custo e sem chave.** Overpass, Photon e os blocos do mapa são serviços públicos mantidos por voluntários e empresas que pedem **uso moderado**: o Unseen faz uma consulta por busca e não faz varreduras.
+- **Pode demorar de 15 a 50 segundos** quando os servidores públicos estão cheios. A tela avisa que a busca pode levar até 1 minuto.
+- **Até 1.500 comércios por busca.** Acima disso, a interface pede uma distância menor.
+- Para uso intenso, a documentação do Overpass recomenda rodar uma instância própria.
+
+**Modo Google (Places API)**
 - **Cada consulta** é uma chamada à Nearby Search para **um tipo em um ponto**. Uma busca com 6 tipos e cobertura máxima (9 pontos) faz **54 consultas**.
 - **Pedir o site e o telefone** coloca a consulta na faixa **Nearby Search Enterprise**, a mais cara da Nearby Search. Veja os valores e a cota gratuita mensal na [tabela de preços do Google Maps Platform](https://developers.google.com/maps/billing-and-pricing/pricing).
 - **Sugestões de local** usam um token de sessão: a digitação e a escolha final contam como uma sessão de Autocomplete.
@@ -209,19 +234,19 @@ A resposta traz `results` (nome, endereço, distância, classificação, telefon
 
 ## 10. Como executar
 
-**Pré-requisitos:** Node.js **22.9 ou mais recente** (testado no 24.17). Para dados reais: um projeto no Google Cloud com faturamento ativo.
+**Pré-requisitos:** Node.js **22.9 ou mais recente** (testado no 24.17). Só para o modo Google: um projeto no Google Cloud com faturamento ativo.
 
-### Modo demonstração (sem chave)
+### Modo gratuito (padrão, sem chave)
 
 ```bash
 git clone https://github.com/Provadelli/Unseen.git
 cd Unseen
-npm run demo                   # http://localhost:3000
+npm start                      # http://localhost:3000, dados do OpenStreetMap
 ```
 
-Não há `npm install`: o projeto não tem dependências. No modo demonstração, experimente buscar "Pinheiros", "Copacabana" ou "Savassi".
+Não há `npm install`: o projeto não tem dependências. Sem internet, use `npm run demo` e busque "Pinheiros", "Copacabana" ou "Savassi".
 
-### Com dados reais
+### Com a Places API do Google (opcional)
 
 1. No [Google Cloud Console](https://console.cloud.google.com/google/maps-apis), ative a **Places API (New)** e a **Maps JavaScript API**.
 2. Crie **duas chaves**:
@@ -236,20 +261,22 @@ npm start                      # http://localhost:3000
 
 | Script | Descrição |
 |---|---|
-| `npm start` | Servidor; usa a Places API se `GOOGLE_PLACES_API_KEY` estiver no `.env` |
+| `npm start` | Servidor; usa o OpenStreetMap, ou a Places API se `GOOGLE_PLACES_API_KEY` estiver no `.env` |
 | `npm run dev` | O mesmo, reiniciando a cada alteração de arquivo |
-| `npm run demo` | Força o modo demonstração, mesmo com chave no `.env` |
+| `npm run demo` | Força o modo demonstração, com dados fictícios e sem internet |
 | `npm test` | Testes unitários e de integração |
 
 **Variáveis de ambiente** (modelo em [`.env.example`](.env.example)):
 
 | Variável | Onde vai | Observação |
 |---|---|---|
-| `GOOGLE_PLACES_API_KEY` | Servidor | **Secreta.** Nunca no navegador nem no git. Sem ela, modo demonstração |
-| `GOOGLE_MAPS_BROWSER_KEY` | Navegador | Pública por natureza; proteja restringindo por site e por API |
+| `GOOGLE_PLACES_API_KEY` | Servidor | **Secreta e opcional.** Nunca no navegador nem no git. Sem ela, o app usa o OpenStreetMap |
+| `GOOGLE_MAPS_BROWSER_KEY` | Navegador | Só no modo Google. Pública por natureza; proteja restringindo por site e por API |
 | `PORT` | Servidor | Porta HTTP. Padrão `3000` |
 | `MAX_REQUESTS_PER_SEARCH` | Servidor | Teto de consultas por busca. Padrão `30` |
-| `APP_PASSWORD` | Servidor | **Secreta.** Senha da API (HTTP Basic, qualquer usuário). Obrigatória no Vercel com chave real |
+| `APP_PASSWORD` | Servidor | **Secreta.** Senha da API (HTTP Basic, qualquer usuário). Obrigatória no Vercel com chave do Google |
+| `OSM_USER_AGENT` | Servidor | Identificação enviada ao Overpass e ao Photon. Os dois pedem um nome de aplicativo com contato |
+| `MOCK` | Servidor | `1` força o modo demonstração |
 
 > **Atenção:** o `.env` é ignorado pelo git. Nunca versione chaves reais.
 
@@ -263,7 +290,7 @@ vercel deploy                  # prévia
 vercel deploy --prod           # produção
 ```
 
-Sem variáveis, o deploy sobe em **modo demonstração**, sem custo. Para usar dados reais:
+Sem variáveis, o deploy usa o **modo gratuito**, com dados do OpenStreetMap. Para trocar pelo Google:
 
 1. Defina `GOOGLE_PLACES_API_KEY`, `GOOGLE_MAPS_BROWSER_KEY` e **`APP_PASSWORD`** em *Settings → Environment Variables* do projeto (ou com `vercel env add`).
 2. Inclua o domínio do Vercel (`https://unseen-beta.vercel.app/*`) nas restrições de site da chave do navegador.
@@ -273,17 +300,18 @@ Sem variáveis, o deploy sobe em **modo demonstração**, sem custo. Para usar d
 
 ## 11. Testes e qualidade
 
-Execução de 07/12/2026, Node.js 24.17, e deploy no Vercel na mesma data:
+Execução de 07/12/2026, Node.js 24.17:
 
 | Tipo | Comando | Resultado |
 |---|---|---|
-| Unitários e integração | `npm test` | **38 de 38** passaram |
+| Unitários e integração | `npm test` | **52 de 52** passaram |
 | Produção (Vercel) | `curl` nas rotas | Página, `config`, `autocomplete`, `place/:id`, `search`, erro 400 e 404 conferidos em https://unseen-beta.vercel.app |
 | Manual no navegador | `npm run demo` | Sugestões por teclado, consulta, filtros combinados, ordenação, lista e mapa conferidos nos temas claro e escuro, a 1366 px e a 375 px |
 | Acessibilidade | Medição no navegador | Contraste de todos os textos, alvos de toque, nomes acessíveis e refluxo a 200% |
+| OpenStreetMap real | `npm start` | Vila Madalena, 1 km, 6 tipos: **62 comércios**, 61 sem site, entre 28 e 45 s com os servidores públicos cheios |
 | Com a Places API real | `npm start` | **Pendente:** ainda não rodado com chave real |
 
-Os testes cobrem classificação de sites, link de WhatsApp, distância e grade, validação de entradas, remoção de duplicados e fechados, falha parcial e total, as rotas de sugestão e de local (com o token de sessão e a máscara de campos), a senha da API, o formato de requisição do Vercel e o servidor HTTP. As chamadas ao Google usam um `fetch` simulado, sem gastar cota.
+Os testes cobrem classificação de sites, link de WhatsApp, distância e grade, validação de entradas, remoção de duplicados e fechados, falha parcial e total, as rotas de sugestão e de local (com o token de sessão e a máscara de campos), a senha da API, o formato de requisição do Vercel e o servidor HTTP. Os testes do OpenStreetMap cobrem as tags de cada tipo, barbearia separada de salão, redes de marca descartadas, telefones em formato livre, servidor reserva, páginas de erro com status 200 e novas tentativas. As chamadas ao Google, ao Overpass e ao Photon usam um `fetch` simulado, sem rede.
 
 ## 12. Segurança, privacidade e termos
 
@@ -292,7 +320,8 @@ Os testes cobrem classificação de sites, link de WhatsApp, distância e grade,
 - A chave do mapa é pública: restrinja por site e por API no Google Cloud.
 
 **Navegador**
-- Cabeçalhos `Content-Security-Policy` (modelo de lista permitida do Google Maps), `X-Content-Type-Options`, `Referrer-Policy` e `frame-ancestors 'none'`.
+- Cabeçalhos `Content-Security-Policy` (lista permitida do Google Maps, mais `unpkg.com` para o Leaflet e `tile.openstreetmap.org` para os blocos), `X-Content-Type-Options`, `Referrer-Policy` e `frame-ancestors 'none'`.
+- O Leaflet carrega com Subresource Integrity: se o arquivo do unpkg mudar, o navegador recusa.
 - Textos vindos da API entram na página como texto, nunca como HTML.
 
 **Servidor**
@@ -303,6 +332,10 @@ Os testes cobrem classificação de sites, link de WhatsApp, distância e grade,
 - O Unseen **não guarda nada**: nem no servidor, nem no navegador. Cada consulta é feita na hora.
 - Com dados reais, os comércios aparecem num **mapa do Google**, e a lista mostra a atribuição "Dados de empresas: Google Maps". O radar sem mapa de fundo só aparece no modo demonstração.
 - Por isso não há exportação para planilha: copiar em massa o conteúdo da Places API contraria os [termos de serviço](https://cloud.google.com/maps-platform/terms). O botão "Copiar" copia um comércio por vez, para uso manual.
+
+**OpenStreetMap**
+- Dados © colaboradores do OpenStreetMap, sob a licença [ODbL](https://www.openstreetmap.org/copyright). A atribuição aparece no mapa e abaixo da lista.
+- O uso segue as políticas dos serviços públicos: uma consulta por busca e limites por IP no servidor.
 
 **LGPD**
 - Telefones de MEIs e autônomos podem ser **dados pessoais** (Lei 13.709/2018, art. 5º, I). Ao abordar, apresente-se, diga onde encontrou o contato e respeite quem pedir para não ser mais procurado (art. 18).
@@ -318,7 +351,7 @@ Unseen/
 │       ├── main.js         fluxo da consulta, abas e estado
 │       ├── combobox.js     busca de local (padrão ARIA APG)
 │       ├── results.js      filtros, ordenação e cartões
-│       ├── map.js          Google Maps ou radar de demonstração
+│       ├── map.js          Leaflet, Google Maps ou radar de demonstração
 │       ├── api.js          chamadas ao servidor
 │       ├── dom.js          criação de elementos, ícones e avisos
 │       └── format.js       números, distâncias e rótulos
@@ -326,8 +359,9 @@ Unseen/
 ├── src/
 │   ├── server.js           tratador das rotas, servidor local, senha e limites
 │   ├── vercel.js           entrada das funções no Vercel
+│   ├── osm.js              Overpass, Photon e tags do OpenStreetMap
 │   ├── places.js           Nearby Search, Autocomplete e Place Details
-│   ├── search.js           grade x tipos, duplicados, filtro e ordem
+│   ├── search.js           consulta, duplicados, filtro e ordem
 │   ├── classify.js         sem site, só rede social ou com site
 │   ├── validate.js         validação das entradas
 │   ├── geo.js              distância e grade de pontos
@@ -350,13 +384,16 @@ Unseen/
 | 2 | Validar com chave real e ajustar a lista de domínios de "só rede social" | pendente |
 | 3 | Teste com leitor de tela (NVDA e VoiceOver) | pendente |
 | 4 | Deploy no Vercel (modo demonstração) e senha da API | ✅ |
-| 5 | Ativar dados reais no Vercel com `APP_PASSWORD` | pendente |
+| 5 | Modo gratuito com OpenStreetMap e mapa Leaflet | ✅ |
+| 6 | Ativar a Places API no Vercel com `APP_PASSWORD` | opcional |
 
 **Limitações atuais**
-1. A Nearby Search devolve no máximo **20 comércios por consulta**; a cobertura maior ajuda, mas custa mais.
-2. Depende do que está na ficha do Google: comércios sem ficha não aparecem, e fichas desatualizadas geram falsos "sem site".
-3. Os pontos do radar de demonstração não recebem foco do teclado; a lista ao lado tem as mesmas informações.
-4. O limite por IP fica em memória: zera quando o servidor reinicia e, no Vercel, vale por instância da função. A proteção real da cota é a `APP_PASSWORD` somada à cota diária no Google Cloud.
+1. **Modo gratuito:** o OpenStreetMap é mais completo nas capitais do que no interior, não tem avaliações e muitas vezes não tem o site cadastrado. Trate "sem site" como uma pista para conferir.
+2. **Modo gratuito:** os servidores públicos do Overpass lotam; a busca pode levar até 1 minuto ou pedir para tentar de novo.
+3. **Modo Google:** a Nearby Search devolve no máximo **20 comércios por consulta**; a cobertura maior ajuda, mas custa mais.
+4. Depende do que está na ficha: comércios sem ficha não aparecem, e fichas desatualizadas geram falsos "sem site".
+5. Os pontos do radar de demonstração não recebem foco do teclado; a lista ao lado tem as mesmas informações.
+6. O limite por IP fica em memória: zera quando o servidor reinicia e, no Vercel, vale por instância da função. A proteção real da cota é a `APP_PASSWORD` somada à cota diária no Google Cloud.
 5. A senha protege só a API; a interface é pública.
 
 ## 15. Convenções

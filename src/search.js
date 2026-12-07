@@ -26,6 +26,7 @@ export function normalizePlace(place, origin, fallbackType) {
     phone: place.nationalPhoneNumber ?? null,
     whatsapp: whatsappLink(place.internationalPhoneNumber),
     mapsUrl: place.googleMapsUri ?? null,
+    osmUrl: place.osmUrl ?? null,
     rating: place.rating ?? null,
     ratingCount: place.userRatingCount ?? 0,
     businessStatus: place.businessStatus ?? 'OPERATIONAL',
@@ -57,7 +58,6 @@ async function runPool(tasks, limit) {
  * @param {(args: { center: object, type: string }) => Promise<object[]>} fetchPlaces
  */
 export async function searchBusinesses(query, fetchPlaces, { concurrency = 4 } = {}) {
-  const origin = { lat: query.lat, lng: query.lng };
   const grid = buildGrid(query);
   const jobs = grid.flatMap((center) => query.types.map((type) => ({ center, type })));
   const outcomes = await runPool(
@@ -68,19 +68,44 @@ export async function searchBusinesses(query, fetchPlaces, { concurrency = 4 } =
   const failures = outcomes.filter((o) => !o.ok);
   if (failures.length === outcomes.length) throw failures[0].error;
 
+  const lists = outcomes.map((o, i) => (o.ok ? { places: o.value, type: jobs[i].type } : null)).filter(Boolean);
+  const saturated = lists.filter((l) => l.places.length >= 20).length;
+  return finalize(query, lists, {
+    requests: jobs.length,
+    failedRequests: failures.length,
+    saturatedRequests: saturated,
+    warnings: failures.length ? [failures[0].error.message] : [],
+  });
+}
+
+/**
+ * Busca gratuita no OpenStreetMap: uma única consulta cobre todos os tipos,
+ * então a "cobertura" (grade de pontos) não se aplica.
+ * @param {(query: object) => Promise<{ places: object[], saturated: boolean }>} fetchOsm
+ */
+export async function searchBusinessesOsm(query, fetchOsm) {
+  const { places, saturated } = await fetchOsm(query);
+  return finalize(query, [{ places, type: query.types[0] }], {
+    requests: 1,
+    failedRequests: 0,
+    saturatedRequests: saturated ? 1 : 0,
+    warnings: [],
+  });
+}
+
+/** Remove duplicados, descarta o que está fora do raio ou fechado e ordena (sem site primeiro). */
+function finalize(query, lists, { warnings, ...stats }) {
+  const origin = { lat: query.lat, lng: query.lng };
   const byId = new Map();
-  let saturated = 0;
-  outcomes.forEach((outcome, i) => {
-    if (!outcome.ok) return;
-    if (outcome.value.length >= 20) saturated++;
-    for (const raw of outcome.value) {
+  for (const { places, type } of lists) {
+    for (const raw of places) {
       if (!raw?.id || byId.has(raw.id)) continue;
-      const place = normalizePlace(raw, origin, jobs[i].type);
+      const place = normalizePlace(raw, origin, type);
       if (place.distance === null || place.distance > query.radius) continue;
       if (place.businessStatus === 'CLOSED_PERMANENTLY') continue;
       byId.set(place.id, place);
     }
-  });
+  }
 
   const results = [...byId.values()].sort(
     (a, b) => STATUS_ORDER[a.status] - STATUS_ORDER[b.status] || a.distance - b.distance,
@@ -90,13 +115,7 @@ export async function searchBusinesses(query, fetchPlaces, { concurrency = 4 } =
 
   return {
     results,
-    stats: {
-      requests: jobs.length,
-      failedRequests: failures.length,
-      saturatedRequests: saturated,
-      total: results.length,
-      counts,
-    },
-    warnings: failures.length ? [failures[0].error.message] : [],
+    stats: { ...stats, total: results.length, counts },
+    warnings,
   };
 }

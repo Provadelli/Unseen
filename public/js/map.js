@@ -1,6 +1,7 @@
-// Mapa: Google Maps com chave pública, ou radar abstrato no modo demonstração.
+// Mapa: Google Maps (dados da Places API), Leaflet com OpenStreetMap (modo gratuito)
+// ou radar abstrato no modo demonstração.
 // Os termos do Google exigem que dados da Places API apareçam num mapa do Google,
-// por isso o radar só é usado com dados fictícios.
+// por isso o Leaflet só é usado com dados do OpenStreetMap.
 import { $, h, svg } from './dom.js';
 import { fmtDistance } from './format.js';
 
@@ -12,8 +13,47 @@ let circle = null;
 const markers = new Map();
 let onPick = () => {};
 let radarState = null;
+let lmap = null; // Leaflet
+let lcircle = null;
 
-export const hasGoogleMap = () => gmap !== null;
+export const hasMap = () => gmap !== null || lmap !== null;
+
+// Leaflet 1.9.4 pelo unpkg, travado por hash (SRI): se o arquivo mudar, o navegador recusa.
+const LEAFLET = {
+  css: { href: 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.css', integrity: 'sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=' },
+  js: { src: 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.js', integrity: 'sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=' },
+};
+
+function loadLeaflet() {
+  if (window.L) return Promise.resolve();
+  const css = document.createElement('link');
+  Object.assign(css, { rel: 'stylesheet', href: LEAFLET.css.href, integrity: LEAFLET.css.integrity, crossOrigin: '' });
+  document.head.append(css);
+  return new Promise((resolve, reject) => {
+    const s = document.createElement('script');
+    Object.assign(s, { src: LEAFLET.js.src, integrity: LEAFLET.js.integrity, crossOrigin: '', async: true });
+    s.onload = resolve;
+    s.onerror = () => reject(new Error('Não foi possível carregar o mapa. A lista funciona normalmente.'));
+    document.head.append(s);
+  });
+}
+
+/** Mapa gratuito: Leaflet com os blocos do OpenStreetMap. */
+export async function initOsmMap({ center, onMapClick, onMarkerPick }) {
+  onPick = onMarkerPick;
+  await loadLeaflet();
+  host().hidden = false;
+  fallback().hidden = true;
+  lmap = L.map(host(), { zoomControl: true, attributionControl: true }).setView([center.lat, center.lng], 14);
+  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    maxZoom: 19,
+    attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">colaboradores do OpenStreetMap</a>',
+  }).addTo(lmap);
+  lcircle = L.circle([center.lat, center.lng], {
+    radius: 1000, color: '#6D28D9', weight: 1.5, opacity: 0.9, fillColor: '#6D28D9', fillOpacity: 0.06, interactive: false,
+  }).addTo(lmap);
+  lmap.on('click', (e) => onMapClick(e.latlng.lat, e.latlng.lng));
+}
 
 function loadScript(key) {
   return new Promise((resolve, reject) => {
@@ -70,6 +110,13 @@ export function showMessage(title, text) {
 }
 
 export function setArea({ lat, lng, radius }, { fit = false } = {}) {
+  if (lmap) {
+    lcircle.setLatLng([lat, lng]);
+    lcircle.setRadius(radius);
+    if (fit) lmap.fitBounds(lcircle.getBounds(), { padding: [24, 24] });
+    else lmap.panTo([lat, lng]);
+    return;
+  }
   if (!gmap) return;
   circle.setCenter({ lat, lng });
   circle.setRadius(radius);
@@ -79,6 +126,7 @@ export function setArea({ lat, lng, radius }, { fit = false } = {}) {
 
 export function renderMarkers(items, selectedId) {
   if (gmap) return renderGoogle(items, selectedId);
+  if (lmap) return renderLeaflet(items, selectedId);
   if (radarState) return renderRadar(items, selectedId);
 }
 
@@ -109,8 +157,37 @@ function renderGoogle(items, selectedId) {
   }
 }
 
+function renderLeaflet(items, selectedId) {
+  const keep = new Set(items.map((r) => r.id));
+  for (const [id, m] of markers) {
+    if (!keep.has(id)) {
+      m.remove();
+      markers.delete(id);
+    }
+  }
+  for (const r of items) {
+    const cls = `pin pin-${r.status}${r.id === selectedId ? ' selected' : ''}`;
+    let m = markers.get(r.id);
+    if (!m) {
+      m = L.marker([r.lat, r.lng], {
+        icon: L.divIcon({ className: 'pin-wrap', html: `<div class="${cls}"></div>`, iconSize: [18, 18], iconAnchor: [9, 9] }),
+        title: `${r.name}: ${r.statusLabel}`,
+        alt: `${r.name}: ${r.statusLabel}`,
+        keyboard: true,
+      }).addTo(lmap);
+      m.on('click', () => onPick(r.id));
+      markers.set(r.id, m);
+    } else {
+      m.getElement()?.firstElementChild?.setAttribute('class', cls);
+    }
+    m.setZIndexOffset(r.id === selectedId ? 1000 : r.status === 'sem_site' ? 2 : 1);
+  }
+}
+
 export function focusMarker(r) {
-  if (gmap && r) gmap.panTo({ lat: r.lat, lng: r.lng });
+  if (!r) return;
+  if (gmap) gmap.panTo({ lat: r.lat, lng: r.lng });
+  if (lmap) lmap.panTo([r.lat, r.lng]);
 }
 
 // ---------- Radar do modo demonstração ----------

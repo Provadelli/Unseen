@@ -19,7 +19,7 @@ function fakeRes() {
 }
 
 describe('configuração por variáveis de ambiente', () => {
-  it('sem chave vira demonstração; MOCK=1 força demonstração', () => {
+  it('sem chave não usa a Places API; MOCK=1 desliga a chave', () => {
     assert.equal(optionsFromEnv({}).placesKey, undefined);
     assert.equal(optionsFromEnv({ GOOGLE_PLACES_API_KEY: 'k' }).placesKey, 'k');
     assert.equal(optionsFromEnv({ GOOGLE_PLACES_API_KEY: 'k', MOCK: '1' }).placesKey, undefined);

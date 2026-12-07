@@ -100,7 +100,7 @@ function card(r, { selectedId, onSelect, onCopy }) {
       r.phone && h('a', { class: 'action action-primary', href: `tel:${r.phone.replace(/[^\d+]/g, '')}`, 'aria-label': `Ligar para ${ctx}, ${r.phone}` }, icon('phone'), 'Ligar'),
       r.whatsapp && h('a', { class: 'action', href: r.whatsapp, target: '_blank', rel: 'noopener noreferrer', 'aria-label': `WhatsApp de ${ctx} (abre em nova aba)` }, icon('chat'), 'WhatsApp'),
       r.website && r.status === 'presenca_fraca' && h('a', { class: 'action', href: r.website, target: '_blank', rel: 'noopener noreferrer', 'aria-label': `Abrir link de ${ctx} (nova aba)` }, icon('link'), 'Abrir link'),
-      r.mapsUrl && h('a', { class: 'action', href: r.mapsUrl, target: '_blank', rel: 'noopener noreferrer', 'aria-label': `Google Maps: ficha de ${ctx} (nova aba)` }, icon('map'), 'Google Maps'),
+      r.mapsUrl && h('a', { class: 'action', href: r.mapsUrl, target: '_blank', rel: 'noopener noreferrer', 'aria-label': `${r.osmUrl ? 'Procurar' : 'Ficha de'} ${ctx} no Google Maps (nova aba)` }, icon('map'), 'Google Maps'),
       h('button', { type: 'button', class: 'action', 'aria-label': `Copiar dados de ${ctx}`, onclick: () => onCopy(r) }, icon('copy'), 'Copiar'),
     ),
   );

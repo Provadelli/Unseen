@@ -94,7 +94,8 @@ function setupPlace() {
     },
     onSelect: async (s) => {
       try {
-        const p = await getPlace(s.id, state.session);
+        // No modo gratuito a sugestão já traz as coordenadas.
+        const p = Number.isFinite(s.lat) && Number.isFinite(s.lng) ? s : await getPlace(s.id, state.session);
         const label = s.secondary ? `${s.main}, ${s.secondary}` : s.main;
         input.value = label;
         setPlace({ label, lat: p.lat, lng: p.lng });
@@ -181,6 +182,7 @@ function updateEstimate() {
   if (!state.place) { msg = 'Escolha um local para consultar.'; ok = false; }
   else if (!types.length) { msg = 'Escolha ao menos um tipo de comércio.'; ok = false; }
   else if (types.length > maxTypes) { msg = `Escolha no máximo ${maxTypes} tipos por consulta.`; ok = false; }
+  else if (isOsm()) msg = 'Consulta gratuita · dados abertos do OpenStreetMap';
   else if (requests > max) { msg = `${requests} consultas: acima do limite de ${max}. Reduza os tipos ou a cobertura.`; ok = false; }
   else if (state.config?.mock) msg = `${plural(requests, 'consulta', 'consultas')} · modo demonstração, sem custo`;
   else msg = `${plural(requests, 'consulta paga', 'consultas pagas')} à Places API · até ${requests * 20} comércios`;
@@ -228,6 +230,7 @@ async function runSearch(e) {
   resultsTab.setAttribute('aria-disabled', 'false');
   $('#results-title').textContent = `${state.place.label} · ${fmtDistance(query.radius)}`;
   renderSkeleton();
+  if (isOsm()) $('#result-count').textContent = 'Consultando o OpenStreetMap: pode levar até 1 minuto…';
   selectTab(resultsTab);
 
   try {
@@ -239,15 +242,13 @@ async function runSearch(e) {
     renderStats(data.stats.counts);
     state.allTypes = renderTypeChips(state.results, refresh);
     renderNotice(data);
-    $('#attribution').textContent = data.mock
-      ? 'Modo demonstração: comércios, endereços e telefones fictícios.'
-      : 'Dados de empresas: Google Maps.';
+    renderAttribution(data);
     const tabCount = $('#tab-count');
     tabCount.textContent = data.stats.total;
     tabCount.hidden = false;
 
     $('#legend').hidden = false;
-    if (map.hasGoogleMap()) map.setArea(query, { fit: true });
+    if (map.hasMap()) map.setArea(query, { fit: true });
     else if (data.mock) map.setupRadar(query, pick);
     refresh();
     $('#results-title').focus();
@@ -264,9 +265,22 @@ async function runSearch(e) {
   }
 }
 
+function renderAttribution(data) {
+  const el = $('#attribution');
+  if (data.mock) return el.replaceChildren('Modo demonstração: comércios, endereços e telefones fictícios.');
+  if (data.provider !== 'osm') return el.replaceChildren('Dados de empresas: Google Maps.');
+  el.replaceChildren(
+    'Dados © ',
+    h('a', { href: 'https://www.openstreetmap.org/copyright', target: '_blank', rel: 'noopener noreferrer' }, 'colaboradores do OpenStreetMap'),
+    ' (ODbL). Um comércio pode ter site que ninguém cadastrou no mapa: confira no Google Maps antes de entrar em contato.',
+  );
+}
+
 function renderNotice(data) {
   const notes = [];
-  if (data.stats.saturatedRequests > 0) {
+  if (data.provider === 'osm') {
+    if (data.stats.saturatedRequests > 0) notes.push('A área tem muitos comércios e nem todos vieram. Diminua a distância ou os tipos.');
+  } else if (data.stats.saturatedRequests > 0) {
     notes.push(`${plural(data.stats.saturatedRequests, 'consulta chegou', 'consultas chegaram')} ao teto de 20 resultados: deve haver mais comércios. Use uma cobertura maior ou uma distância menor.`);
   }
   if (data.stats.failedRequests > 0) notes.push(`${plural(data.stats.failedRequests, 'consulta falhou', 'consultas falharam')}: ${data.warnings[0] ?? ''}`);
@@ -326,10 +340,32 @@ function readUrl() {
 
 // ---------- Início ----------
 
+const isOsm = () => state.config?.provider === 'osm';
+
+/** Ajusta a interface ao provedor: o OpenStreetMap não tem avaliações nem precisa de cobertura. */
+function applyProvider() {
+  const { mock, features = {} } = state.config;
+  const badge = $('#mode-badge');
+  if (mock) badge.hidden = false;
+  else if (isOsm()) {
+    badge.textContent = 'Gratuito · OpenStreetMap';
+    badge.hidden = false;
+  }
+  if (features.density === false) $('#step-cob').closest('.step').hidden = true;
+  if (features.ratings === false) {
+    for (const input of $$('input[name="f-extra"][value="rating4"], input[name="f-extra"][value="popular"]')) {
+      input.closest('label').hidden = true;
+      input.checked = false;
+    }
+    const reviews = $('#sort option[value="reviews"]');
+    if (reviews) reviews.hidden = reviews.disabled = true;
+  }
+}
+
 async function init() {
   state.config = await getConfig();
   const url = readUrl();
-  if (state.config.mock) $('#mode-badge').hidden = false;
+  applyProvider();
 
   renderTypeGroups(state.config.categories, state.config.groups, url.types ?? POPULAR);
   if (url.radius) $(`input[name="radius"][value="${CSS.escape(url.radius)}"]`)?.click();
@@ -339,7 +375,17 @@ async function init() {
   setupPlace();
 
   const center = url.place ?? DEFAULT_CENTER;
-  if (state.config.mapsKey) {
+  if (isOsm()) {
+    map.initOsmMap({
+      center,
+      onMapClick: (lat, lng) => {
+        $('#place-input').value = 'Ponto no mapa';
+        setPlace({ label: 'Ponto no mapa', lat, lng });
+      },
+      onMarkerPick: pick,
+    }).then(() => state.place && map.setArea({ ...state.place, radius: radius() }))
+      .catch((err) => map.showMessage('Mapa indisponível', err.message));
+  } else if (state.config.mapsKey) {
     map.initGoogleMap(state.config.mapsKey, {
       center,
       onMapClick: (lat, lng) => {
