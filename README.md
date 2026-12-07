@@ -331,7 +331,7 @@ Execução de 07/12/2026, Node.js 24.17:
 | Acessibilidade | Medição no navegador | Contraste de todos os textos, alvos de toque, nomes acessíveis e refluxo a 200% |
 | OpenStreetMap real | `npm start` | Vila Madalena, 1 km, 6 tipos: **62 comércios**, 61 sem site. Savassi (BH), 1 km, 4 tipos, consulta saindo do navegador: **117 comércios em cerca de 10 s**. Com todos os Overpass fora do ar, a reserva no Nominatim trouxe **82 comércios em 12,7 s** |
 | Geoapify, reserva | `npm start` com chave inválida | A Geoapify recusou, a busca caiu no OpenStreetMap e trouxe **74 comércios** na Savassi, com aviso na tela |
-| Geoapify com chave real | `npm start` | **Pendente:** ainda não rodado com chave real |
+| Geoapify com chave real | Produção (Vercel) | Savassi (BH), 1 km, 3 tipos: **134 comércios em 2,1 s**, 122 sem site |
 | Com a Places API real | `npm start` | **Pendente:** ainda não rodado com chave real |
 
 Os testes cobrem classificação de sites, link de WhatsApp, distância e grade, validação de entradas, remoção de duplicados e fechados, falha parcial e total, as rotas de sugestão e de local (com o token de sessão e a máscara de campos), a senha da API, o formato de requisição do Vercel e o servidor HTTP. Os testes do OpenStreetMap cobrem as tags de cada tipo, barbearia separada de salão, redes de marca descartadas, telefones em formato livre, servidor reserva, páginas de erro com status 200, novas tentativas e a reserva no Nominatim. Os testes da Geoapify cobrem o mapeamento de todos os tipos, a conversão com e sem as tags brutas do OSM, a chamada única, a cota esgotada (429 com pedido de reserva) e a chave fora das respostas. As chamadas ao Google, à Geoapify, ao Overpass e ao Photon usam um `fetch` simulado, sem rede.
