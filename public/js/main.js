@@ -1,6 +1,8 @@
 // Unseen · consulta de comércios sem site.
 // Fluxo: 1) escolher o local  2) distância  3) tipos  4) cobertura  →  resultados com filtros.
 import { getConfig, getPlace, getSuggestions, newSessionToken, searchBusinesses } from './api.js';
+import { osmSearch } from '../core/osm.js';
+import { searchBusinessesOsm } from '../core/search.js';
 import { setupCombobox } from './combobox.js';
 import { $, $$, announce, h } from './dom.js';
 import { STATUS, fmtDistance, plural } from './format.js';
@@ -234,7 +236,8 @@ async function runSearch(e) {
   selectTab(resultsTab);
 
   try {
-    const data = await searchBusinesses(query, state.searchController.signal);
+    const { signal } = state.searchController;
+    const data = isOsm() ? await searchOsmInBrowser(query, signal) : await searchBusinesses(query, signal);
     state.lastQuery = query;
     state.results = data.results.map((r) => ({ ...r, statusLabel: STATUS[r.status].label }));
     state.selectedId = null;
@@ -263,6 +266,15 @@ async function runSearch(e) {
     btn.removeAttribute('aria-busy');
     btn.textContent = 'Consultar';
   }
+}
+
+/**
+ * Modo gratuito: o navegador consulta o Overpass direto. Assim cada visitante usa a cota
+ * do próprio IP, em vez de todos dividirem os IPs compartilhados do servidor.
+ */
+async function searchOsmInBrowser(query, signal) {
+  const result = await searchBusinessesOsm(query, (q) => osmSearch(q, { userAgent: null, signal }));
+  return { mock: false, provider: 'osm', query, ...result };
 }
 
 function renderAttribution(data) {

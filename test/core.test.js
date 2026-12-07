@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { classifyWebsite } from '../src/classify.js';
-import { buildGrid, distanceMeters } from '../src/geo.js';
+import { classifyWebsite } from '../public/core/classify.js';
+import { buildGrid, distanceMeters } from '../public/core/geo.js';
 import { mockNearbySearch } from '../src/mock.js';
-import { whatsappLink } from '../src/phone.js';
-import { searchBusinesses } from '../src/search.js';
+import { whatsappLink } from '../public/core/phone.js';
+import { searchBusinesses } from '../public/core/search.js';
 import { estimateRequests, parseSearch } from '../src/validate.js';
 
 const SE = { lat: -23.5503, lng: -46.6339 };

@@ -1,5 +1,5 @@
-import { CATEGORY_LABELS } from './categories.js';
-import { buildGrid } from './geo.js';
+import { CATEGORY_LABELS } from '../public/core/categories.js';
+import { buildGrid } from '../public/core/geo.js';
 
 export const LIMITS = {
   minRadius: 100,

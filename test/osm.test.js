@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { CATEGORIES } from '../src/categories.js';
-import { OSM_RULES, buildOverpassQuery, osmAutocomplete, osmSearch, osmToPlace, phoneFrom } from '../src/osm.js';
+import { CATEGORIES } from '../public/core/categories.js';
+import { OSM_RULES, buildOverpassQuery, osmAutocomplete, osmSearch, osmToPlace, phoneFrom } from '../public/core/osm.js';
 import { createHandler, optionsFromEnv } from '../src/server.js';
 
 const CENTER = { lat: -23.5617, lng: -46.6826 };
@@ -114,6 +114,17 @@ describe('osmSearch e osmAutocomplete', () => {
     await assert.rejects(osmSearch(query, { fetchImpl, endpoints: ['https://a.test', 'https://b.test'], retryDelays: [] }), { name: 'OsmError', status: 429, message: /ocupados/ });
     const offline = fakeFetch(new TypeError('fetch failed'));
     await assert.rejects(osmSearch(query, { fetchImpl: offline, endpoints: ['https://a.test'], retryDelays: [] }), { status: 429 });
+  });
+
+  it('no navegador vai sem User-Agent (evita CORS prévio) e respeita o cancelamento', async () => {
+    const fetchImpl = fakeFetch({ body: { elements: [] } });
+    await osmSearch(query, { fetchImpl, endpoints: ['https://a.test'], userAgent: null });
+    assert.equal(fetchImpl.calls[0].init.headers['User-Agent'], undefined);
+    assert.deepEqual(Object.keys(fetchImpl.calls[0].init.headers).sort(), ['Accept', 'Content-Type']);
+
+    const controller = new AbortController();
+    controller.abort();
+    await assert.rejects(osmSearch(query, { fetchImpl, endpoints: ['https://a.test'], signal: controller.signal }), { name: 'AbortError' });
   });
 
   it('autocomplete do Photon devolve coordenadas e tira repetidos', async () => {

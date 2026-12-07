@@ -3,11 +3,11 @@ import http from 'node:http';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { CATEGORIES, CATEGORY_GROUPS } from './categories.js';
+import { CATEGORIES, CATEGORY_GROUPS } from '../public/core/categories.js';
 import { mockAutocomplete, mockNearbySearch, mockPlaceLocation } from './mock.js';
-import { OsmError, osmAutocomplete, osmSearch } from './osm.js';
+import { OsmError, osmAutocomplete, osmSearch } from '../public/core/osm.js';
 import { autocomplete, nearbySearch, placeLocation } from './places.js';
-import { searchBusinesses, searchBusinessesOsm } from './search.js';
+import { searchBusinesses, searchBusinessesOsm } from '../public/core/search.js';
 import { LIMITS, parseLookup, parsePlaceId, parseSearch } from './validate.js';
 
 const PUBLIC_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'public');
@@ -29,7 +29,7 @@ const CSP = [
   "script-src 'self' https://unpkg.com https://*.googleapis.com https://*.gstatic.com *.google.com https://*.ggpht.com *.googleusercontent.com blob:",
   "img-src 'self' https://tile.openstreetmap.org https://*.googleapis.com https://*.gstatic.com *.google.com *.googleusercontent.com data:",
   "frame-src *.google.com",
-  "connect-src 'self' https://*.googleapis.com *.google.com https://*.gstatic.com data: blob:",
+  "connect-src 'self' https://overpass-api.de https://overpass.kumi.systems https://maps.mail.ru https://*.googleapis.com *.google.com https://*.gstatic.com data: blob:",
   "font-src 'self' https://fonts.gstatic.com",
   "style-src 'self' 'unsafe-inline' https://unpkg.com https://fonts.googleapis.com",
   "worker-src blob:",

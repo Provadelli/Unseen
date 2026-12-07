@@ -15,7 +15,7 @@ Ferramenta de consulta para **quem cria sites**: você escolhe um bairro, cidade
 ![Places API](https://img.shields.io/badge/opcional-Google%20Places%20API-0A0A0A?style=flat-square&logo=googlemaps&logoColor=white)
 ![Dependências](https://img.shields.io/badge/depend%C3%AAncias-0-0A0A0A?style=flat-square)
 ![Acessibilidade](https://img.shields.io/badge/WCAG-2.2%20AA-6D28D9?style=flat-square)
-![Testes](https://img.shields.io/badge/testes-52%20passando-16A34A?style=flat-square)
+![Testes](https://img.shields.io/badge/testes-53%20passando-16A34A?style=flat-square)
 ![Licença](https://img.shields.io/badge/licen%C3%A7a-MIT-555555?style=flat-square)
 
 [Abrir o Unseen](https://unseen-beta.vercel.app) · [Como executar](#10-como-executar) · [Design](#5-design-system) · [Acessibilidade](#6-acessibilidade) · [Custos](#9-custos-e-limites) · [Termos e LGPD](#12-segurança-privacidade-e-termos)
@@ -129,9 +129,9 @@ flowchart LR
   C -->|não| W[Com site]
 ```
 
-Contam como **só rede social**: `instagram.com`, `facebook.com`, `fb.com`, `fb.me`, `tiktok.com`, `linktr.ee`, `linkin.bio`, `beacons.ai`, `bio.link`, `wa.me`, `whatsapp.com`, `ifood.com.br` e `business.site` (os sites gratuitos do Google, desativados em 2024). A lista fica em [`src/classify.js`](src/classify.js).
+Contam como **só rede social**: `instagram.com`, `facebook.com`, `fb.com`, `fb.me`, `tiktok.com`, `linktr.ee`, `linkin.bio`, `beacons.ai`, `bio.link`, `wa.me`, `whatsapp.com`, `ifood.com.br` e `business.site` (os sites gratuitos do Google, desativados em 2024). A lista fica em [`public/core/classify.js`](public/core/classify.js).
 
-No OpenStreetMap, o site vem das tags `website`, `contact:website` ou `url`. Sem elas, as tags `contact:instagram`, `instagram`, `contact:facebook`, `facebook` e `contact:tiktok` viram um link de rede social e contam como **só rede social**. As tags de cada tipo de comércio estão em [`src/osm.js`](src/osm.js).
+No OpenStreetMap, o site vem das tags `website`, `contact:website` ou `url`. Sem elas, as tags `contact:instagram`, `instagram`, `contact:facebook`, `facebook` e `contact:tiktok` viram um link de rede social e contam como **só rede social**. As tags de cada tipo de comércio estão em [`public/core/osm.js`](public/core/osm.js).
 
 ## 5. Design system
 
@@ -185,7 +185,8 @@ flowchart LR
   U[Navegador<br/>public/] -->|GET /api/autocomplete| S[Servidor Node<br/>src/server.js]
   U -->|"GET /api/place/:id"| S
   U -->|POST /api/search| S
-  S -->|sem chave| O[Overpass API<br/>e Photon]
+  U -->|modo gratuito| O[Overpass API]
+  S -->|sem chave| H[Photon]
   S -.->|com chave| P[Places API New]
   S -.->|npm run demo| D[Modo demonstração<br/>src/mock.js]
   U -->|modo gratuito| L[Leaflet e blocos<br/>do OpenStreetMap]
@@ -195,7 +196,8 @@ flowchart LR
 - **Servidor:** o mesmo tratador ([`createHandler`](src/server.js)) roda como servidor Node local e como **Vercel Functions** em [`api/`](api/). Guarda a chave da Places API, valida as entradas, monta a grade de pontos, faz até 4 consultas em paralelo e devolve os comércios já classificados. A chave nunca chega ao navegador.
 - **Navegador:** HTML, CSS e módulos JavaScript, sem framework e sem etapa de build. Cada módulo tem uma responsabilidade: [`api.js`](public/js/api.js), [`combobox.js`](public/js/combobox.js), [`results.js`](public/js/results.js), [`map.js`](public/js/map.js) e [`main.js`](public/js/main.js).
 - **Desempenho:** sugestões com espera de 220 ms e cancelamento das consultas antigas (`AbortController`); lista montada de uma vez (`DocumentFragment`); cartões fora da tela não são desenhados (`content-visibility`); marcadores do mapa reaproveitados entre filtros; Google Maps carregado só quando há chave.
-- **Modo gratuito:** uma única consulta ao Overpass traz todos os tipos escolhidos dentro do raio, só comércios com nome. Os servidores públicos lotam com frequência; o servidor tenta três instâncias e repete com espera crescente, por até 55 segundos. O Leaflet 1.9.4 vem do unpkg travado por hash (SRI).
+- **Modo gratuito:** o **navegador** consulta o Overpass direto: uma única consulta traz todos os tipos escolhidos dentro do raio, só comércios com nome. Assim cada visitante usa a cota do próprio IP, como o Overpass recomenda para ferramentas usadas por pessoas. Pelo servidor, os IPs compartilhados do Vercel batiam no limite com frequência. Os servidores públicos lotam; o código tenta três instâncias e repete com espera crescente, por até 55 segundos. As sugestões de endereço (Photon) continuam passando pelo servidor. O Leaflet 1.9.4 vem do unpkg travado por hash (SRI).
+- **Código compartilhado:** tags do OSM, classificação, distância, telefone e ordenação ficam em [`public/core/`](public/core/), módulos sem dependências usados pelo navegador e pelo servidor.
 - **Modo demonstração:** com `npm run demo`, o servidor usa 20 bairros de exemplo e um gerador de comércios fictícios, e a tela mostra um radar sem mapa de fundo.
 
 ## 8. API do servidor
@@ -304,11 +306,11 @@ Execução de 07/12/2026, Node.js 24.17:
 
 | Tipo | Comando | Resultado |
 |---|---|---|
-| Unitários e integração | `npm test` | **52 de 52** passaram |
+| Unitários e integração | `npm test` | **53 de 53** passaram |
 | Produção (Vercel) | `curl` nas rotas | Página, `config`, `autocomplete`, `place/:id`, `search`, erro 400 e 404 conferidos em https://unseen-beta.vercel.app |
 | Manual no navegador | `npm run demo` | Sugestões por teclado, consulta, filtros combinados, ordenação, lista e mapa conferidos nos temas claro e escuro, a 1366 px e a 375 px |
 | Acessibilidade | Medição no navegador | Contraste de todos os textos, alvos de toque, nomes acessíveis e refluxo a 200% |
-| OpenStreetMap real | `npm start` | Vila Madalena, 1 km, 6 tipos: **62 comércios**, 61 sem site, entre 28 e 45 s com os servidores públicos cheios |
+| OpenStreetMap real | `npm start` | Vila Madalena, 1 km, 6 tipos: **62 comércios**, 61 sem site. Savassi (BH), 1 km, 4 tipos, consulta saindo do navegador: **117 comércios em cerca de 10 s** |
 | Com a Places API real | `npm start` | **Pendente:** ainda não rodado com chave real |
 
 Os testes cobrem classificação de sites, link de WhatsApp, distância e grade, validação de entradas, remoção de duplicados e fechados, falha parcial e total, as rotas de sugestão e de local (com o token de sessão e a máscara de campos), a senha da API, o formato de requisição do Vercel e o servidor HTTP. Os testes do OpenStreetMap cobrem as tags de cada tipo, barbearia separada de salão, redes de marca descartadas, telefones em formato livre, servidor reserva, páginas de erro com status 200 e novas tentativas. As chamadas ao Google, ao Overpass e ao Photon usam um `fetch` simulado, sem rede.
@@ -335,7 +337,7 @@ Os testes cobrem classificação de sites, link de WhatsApp, distância e grade,
 
 **OpenStreetMap**
 - Dados © colaboradores do OpenStreetMap, sob a licença [ODbL](https://www.openstreetmap.org/copyright). A atribuição aparece no mapa e abaixo da lista.
-- O uso segue as políticas dos serviços públicos: uma consulta por busca e limites por IP no servidor.
+- O uso segue as políticas dos serviços públicos: uma consulta por busca, feita pelo navegador de quem usa, e limite por IP nas sugestões de endereço.
 
 **LGPD**
 - Telefones de MEIs e autônomos podem ser **dados pessoais** (Lei 13.709/2018, art. 5º, I). Ao abordar, apresente-se, diga onde encontrou o contato e respeite quem pedir para não ser mais procurado (art. 18).
@@ -347,6 +349,13 @@ Unseen/
 ├── public/
 │   ├── index.html          estrutura semântica da interface
 │   ├── styles.css          design system: tokens, componentes, temas
+│   ├── core/               usado pelo navegador e pelo servidor
+│   │   ├── osm.js          Overpass, Photon e tags do OpenStreetMap
+│   │   ├── search.js       consulta, duplicados, filtro e ordem
+│   │   ├── classify.js     sem site, só rede social ou com site
+│   │   ├── geo.js          distância e grade de pontos
+│   │   ├── phone.js        link de WhatsApp
+│   │   └── categories.js   tipos e grupos de comércio
 │   └── js/
 │       ├── main.js         fluxo da consulta, abas e estado
 │       ├── combobox.js     busca de local (padrão ARIA APG)
@@ -359,14 +368,8 @@ Unseen/
 ├── src/
 │   ├── server.js           tratador das rotas, servidor local, senha e limites
 │   ├── vercel.js           entrada das funções no Vercel
-│   ├── osm.js              Overpass, Photon e tags do OpenStreetMap
 │   ├── places.js           Nearby Search, Autocomplete e Place Details
-│   ├── search.js           consulta, duplicados, filtro e ordem
-│   ├── classify.js         sem site, só rede social ou com site
 │   ├── validate.js         validação das entradas
-│   ├── geo.js              distância e grade de pontos
-│   ├── phone.js            link de WhatsApp
-│   ├── categories.js       tipos e grupos de comércio
 │   └── mock.js             dados do modo demonstração
 ├── test/                   testes com node:test
 ├── docs/                   logo e imagens do README

@@ -1,8 +1,8 @@
 // Modo demonstração: gera comércios FICTÍCIOS no formato da Places API,
 // para rodar o projeto e os testes sem chave e sem custo.
 // Os telefones usam o DDD 00, que não existe, e os sites usam example.com.
-import { CATEGORY_SINGULAR } from './categories.js';
-import { offsetPoint } from './geo.js';
+import { CATEGORY_SINGULAR } from '../public/core/categories.js';
+import { offsetPoint } from '../public/core/geo.js';
 
 const NAMES = ['Aurora', 'Bem-Te-Vi', 'Central', 'Da Esquina', 'Do Bairro', 'Estrela', 'Flor de Lis', 'Girassol', 'Ipê', 'Jardim', 'Laranjeira', 'Mirante', 'Nova Era', 'Pioneira', 'Primavera', 'Recanto', 'São Jorge', 'Sabiá', 'Vila Rica', 'Viela'];
 const STREETS = ['Rua das Acácias', 'Rua dos Ipês', 'Avenida Brasil', 'Rua Sete de Setembro', 'Rua da Paz', 'Travessa do Comércio', 'Rua das Palmeiras', 'Avenida Central'];

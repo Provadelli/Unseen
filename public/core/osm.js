@@ -142,12 +142,23 @@ export function osmToPlace(el, types) {
   };
 }
 
-async function postOverpass(endpoint, query, { fetchImpl, userAgent, timeoutMs }) {
+/** Junta o tempo limite com o cancelamento de quem chamou (nova busca, por exemplo). */
+function withTimeout(signal, timeoutMs) {
+  const timeout = AbortSignal.timeout(timeoutMs);
+  if (!signal) return timeout;
+  return AbortSignal.any ? AbortSignal.any([signal, timeout]) : signal;
+}
+
+async function postOverpass(endpoint, query, { fetchImpl, userAgent, timeoutMs, signal }) {
+  // No navegador não mandamos User-Agent: o navegador já envia o dele, e um cabeçalho
+  // extra obrigaria uma consulta prévia de CORS. Os demais cabeçalhos são "simples".
+  const headers = { 'Content-Type': 'application/x-www-form-urlencoded', Accept: 'application/json' };
+  if (userAgent) headers['User-Agent'] = userAgent;
   const res = await fetchImpl(endpoint, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'User-Agent': userAgent, Accept: 'application/json' },
+    headers,
     body: new URLSearchParams({ data: query }).toString(),
-    signal: AbortSignal.timeout(timeoutMs),
+    signal: withTimeout(signal, timeoutMs),
   });
   if (res.status === 429 || res.status >= 500) throw new OsmError(429, BUSY_MESSAGE);
   if (!res.ok) throw new OsmError(502, `Erro ${res.status} no OpenStreetMap.`);
@@ -169,6 +180,7 @@ const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /**
  * Busca os comércios de todos os tipos numa única consulta.
+ * Roda no navegador (padrão do app: cada visitante usa a cota do próprio IP) e no servidor.
  * Os servidores públicos recusam quando estão cheios e pedem nova tentativa com espera:
  * passamos por todos e, se nenhum aceitar, esperamos e repetimos até o prazo.
  */
@@ -178,6 +190,7 @@ export async function osmSearch(query, {
   userAgent = DEFAULT_USER_AGENT,
   retryDelays = [2000, 3000, 4000, 5000],
   deadlineMs = 55000,
+  signal,
 } = {}) {
   const ql = buildOverpassQuery(query);
   const start = Date.now();
@@ -185,15 +198,17 @@ export async function osmSearch(query, {
   for (let round = 0; round <= retryDelays.length; round++) {
     if (round > 0) await sleep(retryDelays[round - 1]);
     for (const endpoint of endpoints) {
+      signal?.throwIfAborted();
       const remaining = deadlineMs - (Date.now() - start);
       if (remaining < 3000) throw lastError;
       try {
-        const elements = await postOverpass(endpoint, ql, { fetchImpl, userAgent, timeoutMs: Math.min(30000, remaining) });
+        const elements = await postOverpass(endpoint, ql, { fetchImpl, userAgent, signal, timeoutMs: Math.min(30000, remaining) });
         return {
           places: elements.map((el) => osmToPlace(el, query.types)).filter(Boolean),
           saturated: elements.length >= MAX_ELEMENTS,
         };
       } catch (error) {
+        if (signal?.aborted) throw error;
         lastError = error.name === 'OsmError' ? error : new OsmError(429, BUSY_MESSAGE);
       }
     }
