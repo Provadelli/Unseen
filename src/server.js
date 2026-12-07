@@ -1,3 +1,4 @@
+import { createHash, timingSafeEqual } from 'node:crypto';
 import http from 'node:http';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
@@ -47,11 +48,21 @@ function send(res, status, body, headers = {}) {
   res.end(body);
 }
 
-function sendJson(res, status, data) {
-  send(res, status, JSON.stringify(data), { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+function sendJson(res, status, data, headers = {}) {
+  send(res, status, JSON.stringify(data), { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', ...headers });
 }
 
 async function readJsonBody(req, maxBytes = 10_000) {
+  // No Vercel o corpo já chega lido em req.body; no Node puro, lemos o fluxo.
+  if (req.body !== undefined) {
+    const raw = typeof req.body === 'string' ? req.body : JSON.stringify(req.body);
+    if (Buffer.byteLength(raw) > maxBytes) throw Object.assign(new Error('Corpo grande demais.'), { status: 413 });
+    try {
+      return typeof req.body === 'string' ? JSON.parse(req.body) : req.body;
+    } catch {
+      throw Object.assign(new Error('JSON inválido.'), { status: 400 });
+    }
+  }
   let size = 0;
   const chunks = [];
   for await (const chunk of req) {
@@ -97,10 +108,47 @@ async function serveStatic(req, res) {
   }
 }
 
+/** Compara senhas em tempo constante, para não vazar o tamanho do acerto. */
+function samePassword(given, expected) {
+  const a = createHash('sha256').update(String(given)).digest();
+  const b = createHash('sha256').update(String(expected)).digest();
+  return timingSafeEqual(a, b);
+}
+
+/** Senha da API por HTTP Basic (qualquer usuário). Protege a cota quando o app está na internet. */
+function authorized(req, password) {
+  if (!password) return true;
+  const header = req.headers.authorization ?? '';
+  if (!header.startsWith('Basic ')) return false;
+  const decoded = Buffer.from(header.slice(6), 'base64').toString('utf8');
+  return samePassword(decoded.slice(decoded.indexOf(':') + 1), password);
+}
+
+function clientIp(req, trustProxy) {
+  if (trustProxy) {
+    const fwd = req.headers['x-forwarded-for'];
+    if (typeof fwd === 'string' && fwd) return fwd.split(',')[0].trim();
+  }
+  return req.socket?.remoteAddress ?? 'local';
+}
+
+/** Lê a configuração das variáveis de ambiente (servidor local e Vercel). */
+export function optionsFromEnv(env = process.env, { forceMock = false } = {}) {
+  const placesKey = forceMock || env.MOCK === '1' ? undefined : env.GOOGLE_PLACES_API_KEY || undefined;
+  return {
+    placesKey,
+    browserKey: env.GOOGLE_MAPS_BROWSER_KEY || undefined,
+    maxRequests: Number(env.MAX_REQUESTS_PER_SEARCH) || 30,
+    password: env.APP_PASSWORD || undefined,
+  };
+}
+
 /**
- * @param {{ placesKey?: string, browserKey?: string, mock?: boolean, maxRequests?: number, rateLimit?: number, fetchImpl?: typeof fetch }} options
+ * Cria o tratador de requisições, usado pelo servidor local e pela função do Vercel.
+ * @param {{ placesKey?: string, browserKey?: string, mock?: boolean, maxRequests?: number, rateLimit?: number,
+ *   lookupRateLimit?: number, password?: string, trustProxy?: boolean, serveStatic?: boolean, fetchImpl?: typeof fetch }} options
  */
-export function createApp(options = {}) {
+export function createHandler(options = {}) {
   const mock = options.mock ?? !options.placesKey;
   const maxRequests = options.maxRequests ?? 30;
   const allow = createRateLimiter({ max: options.rateLimit ?? 20, windowMs: 10 * 60 * 1000 });
@@ -113,11 +161,16 @@ export function createApp(options = {}) {
   const suggest = mock ? mockAutocomplete : (args) => autocomplete({ apiKey, fetchImpl, ...args });
   const locate = mock ? mockPlaceLocation : (args) => placeLocation({ apiKey, fetchImpl, ...args });
 
-  return http.createServer(async (req, res) => {
+  const serveFiles = options.serveStatic ?? true;
+
+  return async function handle(req, res) {
     const url = new URL(req.url, 'http://localhost');
     const { pathname } = url;
-    const ip = req.socket.remoteAddress ?? 'local';
+    const ip = clientIp(req, options.trustProxy);
     try {
+      if (pathname.startsWith('/api/') && !authorized(req, options.password)) {
+        return sendJson(res, 401, { error: 'Senha necessária.' }, { 'WWW-Authenticate': 'Basic realm="Unseen", charset="UTF-8"' });
+      }
       if (pathname === '/api/config' && req.method === 'GET') {
         return sendJson(res, 200, {
           mock,
@@ -153,7 +206,7 @@ export function createApp(options = {}) {
         const result = await searchBusinesses(parsed.value, fetchPlaces);
         return sendJson(res, 200, { mock, query: parsed.value, ...result });
       }
-      if (pathname.startsWith('/api/')) return sendJson(res, 404, { error: 'Rota não encontrada.' });
+      if (pathname.startsWith('/api/') || !serveFiles) return sendJson(res, 404, { error: 'Rota não encontrada.' });
       if (req.method !== 'GET' && req.method !== 'HEAD') return send(res, 405, 'Método não permitido');
       return serveStatic(req, res);
     } catch (error) {
@@ -163,21 +216,21 @@ export function createApp(options = {}) {
       console.error(error);
       return sendJson(res, 500, { error: 'Erro inesperado no servidor.' });
     }
-  });
+  };
+}
+
+/** Servidor HTTP local. */
+export function createApp(options = {}) {
+  return http.createServer(createHandler(options));
 }
 
 const isMain = process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href;
 if (isMain) {
-  const forceMock = process.argv.includes('--mock') || process.env.MOCK === '1';
-  const placesKey = forceMock ? undefined : process.env.GOOGLE_PLACES_API_KEY;
+  const options = optionsFromEnv(process.env, { forceMock: process.argv.includes('--mock') });
   const port = Number(process.env.PORT) || 3000;
-  const app = createApp({
-    placesKey,
-    browserKey: process.env.GOOGLE_MAPS_BROWSER_KEY,
-    maxRequests: Number(process.env.MAX_REQUESTS_PER_SEARCH) || 30,
-  });
+  const app = createApp(options);
   app.listen(port, () => {
-    const mode = placesKey ? 'Places API real' : 'demonstração (dados fictícios)';
+    const mode = options.placesKey ? 'Places API real' : 'demonstração (dados fictícios)';
     console.log(`Unseen em http://localhost:${port} | modo: ${mode}`);
   });
 }

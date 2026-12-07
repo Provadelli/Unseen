@@ -8,21 +8,22 @@
 
 Ferramenta de consulta para **quem cria sites**: você escolhe um bairro, cidade ou endereço, marca os tipos de comércio e o Unseen mostra quem por ali **ainda não tem site institucional**, ou só tem Instagram, WhatsApp ou Linktree.
 
+[![Produção](https://img.shields.io/badge/no%20ar-unseen--beta.vercel.app-0A0A0A?style=flat-square&logo=vercel&logoColor=white)](https://unseen-beta.vercel.app)
 ![Status](https://img.shields.io/badge/status-prot%C3%B3tipo-6D28D9?style=flat-square)
 ![Node.js](https://img.shields.io/badge/Node.js-22.9%2B-0A0A0A?style=flat-square&logo=nodedotjs&logoColor=white)
 ![Places API](https://img.shields.io/badge/Google-Places%20API%20%28New%29-0A0A0A?style=flat-square&logo=googlemaps&logoColor=white)
 ![Dependências](https://img.shields.io/badge/depend%C3%AAncias-0-0A0A0A?style=flat-square)
 ![Acessibilidade](https://img.shields.io/badge/WCAG-2.2%20AA-6D28D9?style=flat-square)
-![Testes](https://img.shields.io/badge/testes-31%20passando-16A34A?style=flat-square)
+![Testes](https://img.shields.io/badge/testes-38%20passando-16A34A?style=flat-square)
 ![Licença](https://img.shields.io/badge/licen%C3%A7a-MIT-555555?style=flat-square)
 
-[Como executar](#10-como-executar) · [Design](#5-design-system) · [Acessibilidade](#6-acessibilidade) · [Custos](#9-custos-e-limites-da-api) · [Termos e LGPD](#12-segurança-privacidade-e-termos)
+[Abrir o Unseen](https://unseen-beta.vercel.app) · [Como executar](#10-como-executar) · [Design](#5-design-system) · [Acessibilidade](#6-acessibilidade) · [Custos](#9-custos-e-limites-da-api) · [Termos e LGPD](#12-segurança-privacidade-e-termos)
 
 <br/>
 
 <img src="docs/imagens/resultados-claro.png" alt="Tela de resultados do Unseen no tema claro: à esquerda, contadores de comércios sem site, só com rede social e com site, filtros em chips e a lista; à direita, um radar com os comércios em roxo" width="860" />
 
-<sub>Modo demonstração, com comércios fictícios. Com as chaves configuradas, o radar dá lugar ao Google Maps.</sub>
+<sub>Modo demonstração, com comércios fictícios. Com as chaves configuradas, o radar dá lugar ao Google Maps. A versão no ar roda em modo demonstração.</sub>
 
 </div>
 
@@ -174,7 +175,7 @@ flowchart LR
   U -->|chave pública| M[Maps JavaScript API]
 ```
 
-- **Servidor:** guarda a chave da Places API, valida as entradas, monta a grade de pontos, faz até 4 consultas em paralelo e devolve os comércios já classificados. A chave nunca chega ao navegador.
+- **Servidor:** o mesmo tratador ([`createHandler`](src/server.js)) roda como servidor Node local e como **Vercel Functions** em [`api/`](api/). Guarda a chave da Places API, valida as entradas, monta a grade de pontos, faz até 4 consultas em paralelo e devolve os comércios já classificados. A chave nunca chega ao navegador.
 - **Navegador:** HTML, CSS e módulos JavaScript, sem framework e sem etapa de build. Cada módulo tem uma responsabilidade: [`api.js`](public/js/api.js), [`combobox.js`](public/js/combobox.js), [`results.js`](public/js/results.js), [`map.js`](public/js/map.js) e [`main.js`](public/js/main.js).
 - **Desempenho:** sugestões com espera de 220 ms e cancelamento das consultas antigas (`AbortController`); lista montada de uma vez (`DocumentFragment`); cartões fora da tela não são desenhados (`content-visibility`); marcadores do mapa reaproveitados entre filtros; Google Maps carregado só quando há chave.
 - **Modo demonstração:** sem `GOOGLE_PLACES_API_KEY`, o servidor usa 20 bairros de exemplo e um gerador de comércios fictícios. Sem chave de mapa, a tela mostra um radar sem mapa de fundo.
@@ -202,7 +203,7 @@ A resposta traz `results` (nome, endereço, distância, classificação, telefon
 - **Pedir o site e o telefone** coloca a consulta na faixa **Nearby Search Enterprise**, a mais cara da Nearby Search. Veja os valores e a cota gratuita mensal na [tabela de preços do Google Maps Platform](https://developers.google.com/maps/billing-and-pricing/pricing).
 - **Sugestões de local** usam um token de sessão: a digitação e a escolha final contam como uma sessão de Autocomplete.
 - **Teto de 20 resultados por consulta.** Em áreas movimentadas, aumente a cobertura ou reduza a distância. A interface avisa quando o teto foi atingido.
-- **Proteções do servidor:** no máximo `MAX_REQUESTS_PER_SEARCH` consultas por busca (padrão **30**), **20 buscas** e **200 sugestões** a cada 10 minutos por IP.
+- **Proteções do servidor:** no máximo `MAX_REQUESTS_PER_SEARCH` consultas por busca (padrão **30**), **20 buscas** e **200 sugestões** a cada 10 minutos por IP. Com `APP_PASSWORD` definida, a API só responde a quem souber a senha.
 
 > **Recomendado:** defina um alerta de orçamento e uma cota diária para a Places API no Google Cloud antes de usar a chave real.
 
@@ -248,21 +249,41 @@ npm start                      # http://localhost:3000
 | `GOOGLE_MAPS_BROWSER_KEY` | Navegador | Pública por natureza; proteja restringindo por site e por API |
 | `PORT` | Servidor | Porta HTTP. Padrão `3000` |
 | `MAX_REQUESTS_PER_SEARCH` | Servidor | Teto de consultas por busca. Padrão `30` |
+| `APP_PASSWORD` | Servidor | **Secreta.** Senha da API (HTTP Basic, qualquer usuário). Obrigatória no Vercel com chave real |
 
 > **Atenção:** o `.env` é ignorado pelo git. Nunca versione chaves reais.
 
+### Deploy no Vercel
+
+O projeto já vem pronto para o Vercel, sem etapa de build: a pasta `public/` vai para a CDN e cada arquivo de `api/` vira uma Vercel Function. A configuração está em [`vercel.json`](vercel.json), com os mesmos cabeçalhos de segurança do servidor local.
+
+```bash
+vercel link --project unseen   # liga a pasta ao projeto
+vercel deploy                  # prévia
+vercel deploy --prod           # produção
+```
+
+Sem variáveis, o deploy sobe em **modo demonstração**, sem custo. Para usar dados reais:
+
+1. Defina `GOOGLE_PLACES_API_KEY`, `GOOGLE_MAPS_BROWSER_KEY` e **`APP_PASSWORD`** em *Settings → Environment Variables* do projeto (ou com `vercel env add`).
+2. Inclua o domínio do Vercel (`https://unseen-beta.vercel.app/*`) nas restrições de site da chave do navegador.
+3. Faça um novo deploy.
+
+> **Não ative a chave real sem `APP_PASSWORD`.** O site é público: sem senha, qualquer pessoa pode fazer consultas pagas com a sua chave.
+
 ## 11. Testes e qualidade
 
-Execução de 07/12/2026, Node.js 24.17:
+Execução de 07/12/2026, Node.js 24.17, e deploy no Vercel na mesma data:
 
 | Tipo | Comando | Resultado |
 |---|---|---|
-| Unitários e integração | `npm test` | **31 de 31** passaram |
+| Unitários e integração | `npm test` | **38 de 38** passaram |
+| Produção (Vercel) | `curl` nas rotas | Página, `config`, `autocomplete`, `place/:id`, `search`, erro 400 e 404 conferidos em https://unseen-beta.vercel.app |
 | Manual no navegador | `npm run demo` | Sugestões por teclado, consulta, filtros combinados, ordenação, lista e mapa conferidos nos temas claro e escuro, a 1366 px e a 375 px |
 | Acessibilidade | Medição no navegador | Contraste de todos os textos, alvos de toque, nomes acessíveis e refluxo a 200% |
 | Com a Places API real | `npm start` | **Pendente:** ainda não rodado com chave real |
 
-Os testes cobrem classificação de sites, link de WhatsApp, distância e grade, validação de entradas, remoção de duplicados e fechados, falha parcial e total, as rotas de sugestão e de local (com o token de sessão e a máscara de campos) e o servidor HTTP. As chamadas ao Google usam um `fetch` simulado, sem gastar cota.
+Os testes cobrem classificação de sites, link de WhatsApp, distância e grade, validação de entradas, remoção de duplicados e fechados, falha parcial e total, as rotas de sugestão e de local (com o token de sessão e a máscara de campos), a senha da API, o formato de requisição do Vercel e o servidor HTTP. As chamadas ao Google usam um `fetch` simulado, sem gastar cota.
 
 ## 12. Segurança, privacidade e termos
 
@@ -276,6 +297,7 @@ Os testes cobrem classificação de sites, link de WhatsApp, distância e grade,
 
 **Servidor**
 - Validação de coordenadas, distância, tipos, cobertura, texto de busca, ID de local e token de sessão; corpo limitado a 10 KB; bloqueio de *path traversal*; limite de uso por IP.
+- Senha opcional da API (`APP_PASSWORD`), comparada em tempo constante.
 
 **Termos do Google Maps Platform**
 - O Unseen **não guarda nada**: nem no servidor, nem no navegador. Cada consulta é feita na hora.
@@ -300,8 +322,10 @@ Unseen/
 │       ├── api.js          chamadas ao servidor
 │       ├── dom.js          criação de elementos, ícones e avisos
 │       └── format.js       números, distâncias e rótulos
+├── api/                    Vercel Functions (config, search, autocomplete, place/[id])
 ├── src/
-│   ├── server.js           servidor HTTP, rotas, cabeçalhos e limites
+│   ├── server.js           tratador das rotas, servidor local, senha e limites
+│   ├── vercel.js           entrada das funções no Vercel
 │   ├── places.js           Nearby Search, Autocomplete e Place Details
 │   ├── search.js           grade x tipos, duplicados, filtro e ordem
 │   ├── classify.js         sem site, só rede social ou com site
@@ -312,6 +336,7 @@ Unseen/
 │   └── mock.js             dados do modo demonstração
 ├── test/                   testes com node:test
 ├── docs/                   logo e imagens do README
+├── vercel.json             saída estática e cabeçalhos no Vercel
 ├── .env.example            modelo das variáveis (sem segredos)
 └── README.md
 ```
@@ -324,14 +349,15 @@ Unseen/
 | 1 | Novo design, busca de local, filtros de múltipla escolha e acessibilidade AA | ✅ |
 | 2 | Validar com chave real e ajustar a lista de domínios de "só rede social" | pendente |
 | 3 | Teste com leitor de tela (NVDA e VoiceOver) | pendente |
-| 4 | Deploy com autenticação, para não expor a cota | planejado |
+| 4 | Deploy no Vercel (modo demonstração) e senha da API | ✅ |
+| 5 | Ativar dados reais no Vercel com `APP_PASSWORD` | pendente |
 
 **Limitações atuais**
 1. A Nearby Search devolve no máximo **20 comércios por consulta**; a cobertura maior ajuda, mas custa mais.
 2. Depende do que está na ficha do Google: comércios sem ficha não aparecem, e fichas desatualizadas geram falsos "sem site".
 3. Os pontos do radar de demonstração não recebem foco do teclado; a lista ao lado tem as mesmas informações.
-4. O limite por IP fica em memória e zera quando o servidor reinicia.
-5. O app não tem login. Não o publique na internet sem proteger o acesso, ou qualquer pessoa gasta a sua cota.
+4. O limite por IP fica em memória: zera quando o servidor reinicia e, no Vercel, vale por instância da função. A proteção real da cota é a `APP_PASSWORD` somada à cota diária no Google Cloud.
+5. A senha protege só a API; a interface é pública.
 
 ## 15. Convenções
 
