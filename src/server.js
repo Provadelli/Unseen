@@ -104,7 +104,8 @@ async function serveStatic(req, res) {
   try {
     const data = await readFile(filePath);
     const type = MIME[path.extname(filePath)] ?? 'application/octet-stream';
-    send(res, 200, data, { 'Content-Type': type, 'Cache-Control': 'no-cache' });
+    // HTML sem cache: assim o navegador sempre recebe a política de segurança (CSP) atual.
+    send(res, 200, data, { 'Content-Type': type, 'Cache-Control': type.startsWith('text/html') ? 'no-store' : 'no-cache' });
   } catch {
     send(res, 404, 'Não encontrado', { 'Content-Type': 'text/plain; charset=utf-8' });
   }
